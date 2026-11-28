@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>心语 MoodNote v4.0 · 大学生情绪支持与生成艺术平台</title>
+  <style>
+    :root {
+      --bg-outer: #F1EDE4;
+      --bg-page: #FAF9F6;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F4F1EA;
+      --text-main: #2F2D2A;
+      --text-muted: #7C776F;
+      --border-soft: #E5DFD5;
+
+      --mood-joy-bg: #FCE7A2; --mood-joy-border: #F4C95D; --mood-joy-text: #7A5600;
+      --mood-calm-bg: #CBE6D3; --mood-calm-border: #88C49E; --mood-calm-text: #24593B;
+      --mood-neutral-bg: #E8E6E1; --mood-neutral-border: #C7C2B8; --mood-neutral-text: #57534E;
+      --mood-anxious-bg: #DDD6EE; --mood-anxious-border: #AC9CD6; --mood-anxious-text: #4A3A70;
+      --mood-sad-bg: #C9DFEC; --mood-sad-border: #84B3CF; --mood-sad-text: #26526E;
+      --mood-angry-bg: #F6D5CF; --mood-angry-border: #DF9387; --mood-angry-text: #7D2D23;
+
+      --danger-bg: #FDECEB;
+      --danger-text: #B43228;
+      --warn-bg: #FEF6E4;
+      --warn-text: #8F5B00;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg-outer);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 40px rgba(47, 45, 42, 0.08);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(250, 249, 246, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .topbar-brand { display: flex; align-items: center; gap: 9px; }
+    .topbar-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--mood-joy-bg), var(--mood-calm-bg));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; border: 1px solid var(--border-soft);
+    }
+    .topbar-title { font-size: 16px; font-weight: 700; }
+    .v-badge {
+      font-size: 10px; background: var(--mood-calm-bg); color: var(--mood-calm-text);
+      padding: 2px 6px; border-radius: 999px; vertical-align: middle; font-weight: 600;
+    }
+    .topbar-sub { font-size: 11px; color: var(--text-muted); }
+
+    .btn-sos {
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--danger-bg); color: var(--danger-text);
+      border: 1px solid #F5C6C2; cursor: pointer; white-space: nowrap;
+    }
+
+    main {
+      flex: 1;
+      padding: 14px 14px 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-panel { display: none; flex-direction: column; gap: 14px; }
+    .tab-panel.active { display: flex; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 3px 14px rgba(47, 45, 42, 0.03);
+    }
+
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .muted { font-size: 12px; color: var(--text-muted); }
+
+    button {
+      font-family: inherit; cursor: pointer; border: none; background: none; color: inherit;
+      transition: transform 0.12s ease, opacity 0.12s ease, background 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+
+    .btn-primary {
+      width: 100%; padding: 11px 16px; border-radius: 12px;
+      background: var(--text-main); color: #FAF9F6;
+      font-size: 14px; font-weight: 600;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-soft {
+      font-size: 12px; font-weight: 500; padding: 6px 12px;
+      border-radius: 9px; background: var(--bg-subtle);
+      border: 1px solid var(--border-soft); color: var(--text-main);
+      white-space: nowrap;
+    }
+    .btn-soft:hover { background: #EAE4D8; }
+
+    .ai-banner {
+      background: linear-gradient(135deg, #F2F8F4, #FBF8EE);
+      border: 1px solid #D9E6DD; border-radius: 14px;
+      padding: 12px 14px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .ai-banner-text { font-size: 12.5px; color: #2D4A39; }
+    .ai-banner-text strong { display: block; font-size: 13px; margin-bottom: 2px; }
+
+    .mood-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 8px; margin-bottom: 12px;
+    }
+    .mood-btn {
+      padding: 10px 6px; border-radius: 12px; background: var(--bg-subtle);
+      border: 1.5px solid transparent; display: flex; flex-direction: column;
+      align-items: center; gap: 3px;
+    }
+    .mood-btn .emoji { font-size: 20px; }
+    .mood-btn .label { font-size: 12px; font-weight: 500; }
+
+    .mood-btn[data-mood="joy"].active { background: var(--mood-joy-bg); border-color: var(--mood-joy-border); color: var(--mood-joy-text); }
+    .mood-btn[data-mood="calm"].active { background: var(--mood-calm-bg); border-color: var(--mood-calm-border); color: var(--mood-calm-text); }
+    .mood-btn[data-mood="neutral"].active { background: var(--mood-neutral-bg); border-color: var(--mood-neutral-border); color: var(--mood-neutral-text); }
+    .mood-btn[data-mood="anxious"].active { background: var(--mood-anxious-bg); border-color: var(--mood-anxious-border); color: var(--mood-anxious-text); }
+    .mood-btn[data-mood="sad"].active { background: var(--mood-sad-bg); border-color: var(--mood-sad-border); color: var(--mood-sad-text); }
+    .mood-btn[data-mood="angry"].active { background: var(--mood-angry-bg); border-color: var(--mood-angry-border); color: var(--mood-angry-text); }
+
+    .intensity-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px; background: var(--bg-subtle);
+      padding: 8px 12px; border-radius: 10px;
+    }
+    .intensity-dots { display: flex; gap: 6px; }
+    .int-dot {
+      width: 28px; height: 28px; border-radius: 8px; background: var(--bg-card);
+      border: 1px solid var(--border-soft); font-size: 12px; font-weight: 600; color: var(--text-muted);
+    }
+    .int-dot.active { background: var(--text-main); color: #FAF9F6; border-color: var(--text-main); }
+
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-soft);
+    }
+    .chip.active { background: var(--text-main); color: #FAF9F6; border-color: var(--text-main); }
+
+    .privacy-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .priv-btn {
+      font-size: 11px; padding: 7px 4px; border-radius: 9px;
+      background: var(--bg-subtle); border: 1px solid var(--border-soft);
+      color: var(--text-muted); text-align: center;
+    }
+    .priv-btn.active { background: #EDF5EF; border-color: #88C49E; color: #24593B; font-weight: 600; }
+
+    textarea, input[type="text"], input[type="password"], select {
+      width: 100%; font-family: inherit; font-size: 13px; color: var(--text-main);
+      background: var(--bg-subtle); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 10px 12px; outline: none;
+    }
+    textarea { min-height: 70px; resize: vertical; margin-bottom: 12px; }
+
+    /* 即时反馈小卡 */
+    .save-feedback {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: #EDF5EF; border: 1px solid #B7DEC5; color: #24593B;
+      font-size: 12.5px; display: none; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .save-feedback.show { display: flex; }
+
+    /* 7天情绪像素条 */
+    .week-strip {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px;
+    }
+    .day-pill {
+      padding: 8px 4px; border-radius: 10px; background: var(--bg-subtle);
+      border: 1.5px solid transparent; display: flex; flex-direction: column;
+      align-items: center; gap: 2px; font-size: 11px;
+    }
+    .day-pill.selected { border-color: var(--text-main); }
+    .day-pill[data-mood="joy"] { background: var(--mood-joy-bg); color: var(--mood-joy-text); }
+    .day-pill[data-mood="calm"] { background: var(--mood-calm-bg); color: var(--mood-calm-text); }
+    .day-pill[data-mood="neutral"] { background: var(--mood-neutral-bg); color: var(--mood-neutral-text); }
+    .day-pill[data-mood="anxious"] { background: var(--mood-anxious-bg); color: var(--mood-anxious-text); }
+    .day-pill[data-mood="sad"] { background: var(--mood-sad-bg); color: var(--mood-sad-text); }
+    .day-pill[data-mood="angry"] { background: var(--mood-angry-bg); color: var(--mood-angry-text); }
+
+    .badge {
+      font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .badge[data-mood="joy"] { background: var(--mood-joy-bg); color: var(--mood-joy-text); }
+    .badge[data-mood="calm"] { background: var(--mood-calm-bg); color: var(--mood-calm-text); }
+    .badge[data-mood="neutral"] { background: var(--mood-neutral-bg); color: var(--mood-neutral-text); }
+    .badge[data-mood="anxious"] { background: var(--mood-anxious-bg); color: var(--mood-anxious-text); }
+    .badge[data-mood="sad"] { background: var(--mood-sad-bg); color: var(--mood-sad-text); }
+    .badge[data-mood="angry"] { background: var(--mood-angry-bg); color: var(--mood-angry-text); }
+
+    .seg-tabs {
+      display: flex; background: var(--bg-subtle); padding: 4px;
+      border-radius: 12px; border: 1px solid var(--border-soft); gap: 4px;
+    }
+    .seg-btn { flex: 1; padding: 7px 6px; border-radius: 9px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+    .seg-btn.active { background: var(--bg-card); color: var(--text-main); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+
+    .topic-banner {
+      background: linear-gradient(135deg, #FFF7E0, #F2F9F4);
+      border: 1px solid #EFE4C4; border-radius: 14px; padding: 12px 14px;
+    }
+    .topic-tag {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      background: #FFF; padding: 2px 8px; border-radius: 999px; color: #7A5600; margin-bottom: 4px;
+    }
+
+    .post-actions { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+    .action-btn { font-size: 12px; color: var(--text-muted); padding: 4px 10px; border-radius: 8px; background: var(--bg-subtle); }
+    .action-btn.liked { background: #FDECEB; color: #B43228; font-weight: 600; }
+
+    .comments-box {
+      background: var(--bg-subtle); border-radius: 10px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 6px; font-size: 12px; margin-top: 8px;
+    }
+    .comment-input-row { display: flex; gap: 6px; margin-top: 2px; }
+    .comment-input-row input { padding: 6px 10px; font-size: 12px; background: #FFF; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-tile { background: var(--bg-subtle); border-radius: 12px; padding: 10px; text-align: center; }
+    .stat-tile .val { font-size: 18px; font-weight: 700; }
+    .stat-tile .lbl { font-size: 11px; color: var(--text-muted); }
+
+    .disclaimer-bar {
+      background: var(--warn-bg); color: var(--warn-text);
+      border: 1px solid #F6DFB0; border-radius: 12px; padding: 10px 12px; font-size: 12px;
+    }
+
+    .quiz-q { padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+    .quiz-q:last-child { border-bottom: none; }
+    .quiz-q p { font-size: 13px; font-weight: 500; margin-bottom: 7px; }
+    .quiz-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .quiz-opt {
+      font-size: 11px; padding: 6px 4px; border-radius: 8px;
+      background: var(--bg-subtle); border: 1px solid var(--border-soft); color: var(--text-muted); text-align: center;
+    }
+    .quiz-opt.active { background: var(--text-main); color: #FFF; border-color: var(--text-main); }
+
+    .risk-box { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: 13px; }
+    .risk-low { background: var(--mood-calm-bg); color: var(--mood-calm-text); }
+    .risk-mid { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #F6DFB0; }
+    .risk-high { background: var(--danger-bg); color: var(--danger-text); border: 1px solid #F5C6C2; }
+
+    .chat-box {
+      display: flex; flex-direction: column; gap: 8px; max-height: 220px;
+      overflow-y: auto; padding: 10px; background: var(--bg-subtle); border-radius: 12px; margin-bottom: 10px;
+    }
+    .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+    .msg.ai { align-self: flex-start; background: #FFF; border: 1px solid var(--border-soft); }
+    .msg.user { align-self: flex-end; background: var(--text-main); color: #FAF9F6; }
+
+    .breath-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0; }
+    .breath-circle {
+      width: 112px; height: 112px; border-radius: 50%;
+      background: radial-gradient(circle, var(--mood-calm-bg), #E2F2E7);
+      border: 2px solid var(--mood-calm-border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: transform 1s ease-in-out; color: var(--mood-calm-text); font-weight: 600;
+    }
+    .breath-circle.inhale { transform: scale(1.25); }
+    .breath-circle.hold { transform: scale(1.25); background: radial-gradient(circle, var(--mood-joy-bg), #FFF5D6); border-color: var(--mood-joy-border); color: var(--mood-joy-text); }
+    .breath-circle.exhale { transform: scale(0.92); background: radial-gradient(circle, var(--mood-sad-bg), #E4F0F8); border-color: var(--mood-sad-border); color: var(--mood-sad-text); }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px); border-top: 1px solid var(--border-soft);
+      display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px 8px; z-index: 40;
+    }
+    .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--text-muted); padding: 5px 4px; border-radius: 12px; margin: 0 3px; }
+    .nav-item .nav-icon { font-size: 18px; line-height: 1.2; }
+    .nav-item.active { background: var(--mood-calm-bg); color: var(--mood-calm-text); font-weight: 700; box-shadow: inset 0 0 0 1px var(--mood-calm-border); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(30, 28, 25, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 400px; background: var(--bg-card); border-radius: 18px;
+      padding: 20px; box-shadow: 0 16px 40px rgba(0,0,0,0.18);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .hotline-item { padding: 10px 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-soft); }
+    .hotline-item strong { display: block; font-size: 14px; color: var(--danger-text); }
+
+    .toast {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%) translateY(12px);
+      background: var(--text-main); color: #FAF9F6; font-size: 12px;
+      padding: 8px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+      transition: all 0.2s ease; z-index: 80; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .switch-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px;
+    }
+    .switch-row:last-child { border-bottom: none; }
+
+    .butterfly-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px;
+    }
+    .wing-pad {
+      padding: 20px 10px; border-radius: 16px; background: var(--bg-subtle);
+      border: 2px solid var(--border-soft); display: flex; flex-direction: column;
+      align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+    .wing-pad.cue {
+      background: var(--mood-joy-bg); border-color: var(--mood-joy-border); color: var(--mood-joy-text);
+      box-shadow: 0 0 18px rgba(244, 201, 93, 0.45);
+      transform: scale(1.03);
+    }
+    .track-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; background: var(--bg-subtle); border-radius: 8px;
+      font-size: 12px; cursor: pointer; border: 1px solid transparent;
+    }
+    .track-item.active {
+      border-color: var(--mood-calm-border); background: var(--mood-calm-bg); color: var(--mood-calm-text); font-weight: 600;
+    }
+
+
+    /* 极简备忘录风格写日记区 */
+    .memo-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 3px 16px rgba(47, 45, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .memo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border-soft);
+    }
+    .memo-emoji-bar {
+      display: flex;
+      gap: 6px;
+    }
+    .memo-emoji-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid transparent;
+    }
+    .memo-emoji-btn.active {
+      border-color: var(--text-main);
+      transform: scale(1.08);
+    }
+    .memo-emoji-btn[data-mood="joy"].active { background: var(--mood-joy-bg); }
+    .memo-emoji-btn[data-mood="calm"].active { background: var(--mood-calm-bg); }
+    .memo-emoji-btn[data-mood="neutral"].active { background: var(--mood-neutral-bg); }
+    .memo-emoji-btn[data-mood="anxious"].active { background: var(--mood-anxious-bg); }
+    .memo-emoji-btn[data-mood="sad"].active { background: var(--mood-sad-bg); }
+    .memo-emoji-btn[data-mood="angry"].active { background: var(--mood-angry-bg); }
+
+    .memo-textarea {
+      width: 100%;
+      min-height: 120px;
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      font-size: 14.5px;
+      line-height: 1.7;
+      resize: vertical;
+      margin-bottom: 0;
+    }
+    .memo-textarea:focus {
+      background: transparent;
+    }
+    .memo-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .memo-tools-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .memo-pill {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border-soft);
+    }
+    .memo-pill.active {
+      background: var(--text-main);
+      color: #FFF;
+      border-color: var(--text-main);
+    }
+    .memo-drawer {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--bg-subtle);
+      border-radius: 10px;
+    }
+    .memo-drawer.open { display: flex; }
+
+
+    .crop-stage {
+      width: 240px;
+      height: 240px;
+      margin: 0 auto;
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #1E1D1B;
+      border: 2px solid var(--border-soft);
+      touch-action: none;
+      cursor: move;
+    }
+    .crop-circle-guide {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.38);
+      border: 1.5px dashed rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+
+
+    .btn-dial {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      background: #B43228;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      margin-top: 8px;
+      width: 100%;
+    }
+    .btn-dial-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .btn-dial-soft {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      background: #FFFFFF;
+      color: #B43228;
+      border: 1px solid #F5C6C2;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 9px;
+    }
+
+
+    /* 仿手机桌面天气小组件的「桌面心情小卡片」 */
+    .desktop-widget {
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 8px 26px rgba(47, 45, 42, 0.08);
+      background: #FFFFFF;
+    }
+    .widget-top {
+      padding: 16px 18px 14px;
+      background: linear-gradient(135deg, #DCE6F7, #EAE4F5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: background 0.3s ease;
+    }
+    .widget-top[data-mood="joy"] { background: linear-gradient(135deg, #FDE8A6, #F9D976); }
+    .widget-top[data-mood="calm"] { background: linear-gradient(135deg, #D3ECDC, #BEE0CA); }
+    .widget-top[data-mood="neutral"] { background: linear-gradient(135deg, #ECEAE5, #DFDCD5); }
+    .widget-top[data-mood="anxious"] { background: linear-gradient(135deg, #E3DCF3, #D2C7EC); }
+    .widget-top[data-mood="sad"] { background: linear-gradient(135deg, #CFE3F0, #B8D5E8); }
+    .widget-top[data-mood="angry"] { background: linear-gradient(135deg, #F8DDD8, #F0C4BC); }
+
+    .widget-today-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .widget-big-emoji {
+      font-size: 38px;
+      line-height: 1;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));
+    }
+    .widget-today-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+    .widget-today-sub {
+      font-size: 12px;
+      color: rgba(47, 45, 42, 0.72);
+      margin-top: 2px;
+    }
+    .widget-today-right {
+      text-align: right;
+      font-size: 12px;
+      color: rgba(47, 45, 42, 0.78);
+    }
+    .widget-bottom {
+      background: #FFFFFF;
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .widget-5days {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .w-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 2px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .w-day.today { background: var(--bg-subtle); font-weight: 700; }
+    .w-day-lbl { font-size: 11px; color: var(--text-muted); }
+    .w-day-ico { font-size: 22px; line-height: 1.2; }
+    .w-day-txt { font-size: 11px; color: var(--text-main); }
+
+    .widget-quick-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .widget-tap-row {
+      display: flex;
+      gap: 6px;
+    }
+    .widget-tap-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid transparent;
+    }
+    .widget-tap-btn.active {
+      border-color: var(--text-main);
+      transform: scale(1.1);
+      background: #FFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="topbar-logo" aria-hidden="true">🌿</div>
+        <div>
+          <div class="topbar-title">心语 MoodNote <span class="v-badge">v5.5</span></div>
+          <div class="topbar-sub">记录 · 盆栽 · 初筛 · 求助</div>
+        </div>
+      </div>
+      <button type="button" class="btn-sos" id="btnOpenSos">🆘 紧急求助</button>
+    </header>
+
+    <main>
+      <!-- Tab 1: 首页（极简备忘录风格） -->
+      <section class="tab-panel active" id="panel-home">
+        <div class="ai-banner" style="padding:10px 12px;">
+          <div class="ai-banner-text">
+            <strong>💡 心语提示</strong>
+            <span id="homeAiTipText">记录每天心情，自动长成专属情绪生态盆栽。</span>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button type="button" class="btn-soft" id="btnGoScreen">初筛</button>
+            <button type="button" class="btn-soft" id="btnGoPlant" style="background:var(--mood-calm-bg); color:var(--mood-calm-text); border-color:var(--mood-calm-border);">🌱 盆栽</button>
+          </div>
+        </div>
+
+        <!-- 仿桌面天气小组件的「桌面心情小卡片」（点选心情免打字直接保存） -->
+        <div class="desktop-widget" id="desktopWidget">
+          <div class="widget-top" id="widgetTop" data-mood="calm">
+            <div class="widget-today-left">
+              <div class="widget-big-emoji" id="widgetBigEmoji">🌿</div>
+              <div>
+                <div class="widget-today-title" id="widgetTodayMood">平静</div>
+                <div class="widget-today-sub" id="widgetTodayStatus">点击下方图标，免写字直接保存今天</div>
+              </div>
+            </div>
+            <div class="widget-today-right">
+              <div id="widgetDateText">今天</div>
+              <button type="button" class="btn-soft" id="btnToggleMemoEditor" style="margin-top:4px; padding:3px 9px; font-size:11px; background:rgba(255,255,255,0.72);">✏️ 补充/修改</button>
+            </div>
+          </div>
+          <div class="widget-bottom">
+            <div class="widget-5days" id="widget5Days"></div>
+            <div class="widget-quick-bar">
+              <div class="widget-tap-row" id="widgetTapRow" aria-label="一键点选今日心情并保存">
+                <button type="button" class="widget-tap-btn" data-mood="joy" title="开心">☀️</button>
+                <button type="button" class="widget-tap-btn" data-mood="calm" title="平静">🌿</button>
+                <button type="button" class="widget-tap-btn" data-mood="neutral" title="平淡">☁️</button>
+                <button type="button" class="widget-tap-btn" data-mood="anxious" title="疲惫">🌧️</button>
+                <button type="button" class="widget-tap-btn" data-mood="sad" title="低落">🌊</button>
+                <button type="button" class="widget-tap-btn" data-mood="angry" title="烦躁">🔥</button>
+              </div>
+              <span class="muted" style="font-size:11px;">点图标即保存</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="memo-card" id="memoEditorCard" style="display:none;">
+          <div class="memo-top">
+            <div class="memo-emoji-bar" id="moodSelector" aria-label="选择心情">
+              <button type="button" class="memo-emoji-btn" data-mood="joy" title="开心明朗">☀️</button>
+              <button type="button" class="memo-emoji-btn active" data-mood="calm" title="平静安稳">🌿</button>
+              <button type="button" class="memo-emoji-btn" data-mood="neutral" title="平淡一般">☁️</button>
+              <button type="button" class="memo-emoji-btn" data-mood="anxious" title="疲惫焦虑">🌧️</button>
+              <button type="button" class="memo-emoji-btn" data-mood="sad" title="低落难过">🌊</button>
+              <button type="button" class="memo-emoji-btn" data-mood="angry" title="烦躁愤怒">🔥</button>
+            </div>
+            <input type="date" id="entryDate" style="width:auto; padding:3px 7px; font-size:11.5px; background:var(--bg-subtle); border-radius:8px;" />
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <span id="formTitle" class="muted" style="font-weight:600;">🌿 平静安稳 · 今天</span>
+            <span class="muted" id="intensityLabel" style="font-size:11px;">强度 3/5</span>
+          </div>
+
+          <textarea id="entryNote" class="memo-textarea" placeholder="像备忘录一样，随手记下此刻的想法、发生的小事或心情..."></textarea>
+
+          <!-- 可展开的标签与强度微调抽屉 -->
+          <div class="memo-drawer" id="memoTagDrawer">
+            <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+              <span class="muted" style="font-size:11px;">情绪强度：</span>
+              <div class="intensity-dots" id="intensityDots">
+                <button type="button" class="int-dot" data-val="1" style="width:24px; height:24px; font-size:11px;">1</button>
+                <button type="button" class="int-dot" data-val="2" style="width:24px; height:24px; font-size:11px;">2</button>
+                <button type="button" class="int-dot active" data-val="3" style="width:24px; height:24px; font-size:11px;">3</button>
+                <button type="button" class="int-dot" data-val="4" style="width:24px; height:24px; font-size:11px;">4</button>
+                <button type="button" class="int-dot" data-val="5" style="width:24px; height:24px; font-size:11px;">5</button>
+              </div>
+            </div>
+            <div class="chip-wrap" id="tagSelector" style="margin-bottom:0;">
+              <button type="button" class="chip" data-tag="学业">学业</button>
+              <button type="button" class="chip" data-tag="人际">人际</button>
+              <button type="button" class="chip" data-tag="睡眠">睡眠</button>
+              <button type="button" class="chip" data-tag="家庭">家庭</button>
+              <button type="button" class="chip" data-tag="运动">运动</button>
+              <button type="button" class="chip" data-tag="独处">独处</button>
+            </div>
+          </div>
+
+          <div class="memo-toolbar">
+            <div class="memo-tools-left">
+              <button type="button" class="memo-pill" id="btnToggleTags">🏷️ 标签/强度</button>
+              <button type="button" class="memo-pill" id="btnCyclePrivacy">🔒 完全私密</button>
+            </div>
+            <button type="button" class="btn-primary" id="btnSaveEntry" style="width:auto; padding:7px 18px; font-size:13px; border-radius:10px;">完成保存</button>
+          </div>
+
+          <div class="save-feedback" id="saveFeedback">
+            <span id="saveFeedbackText">已保存并更新本周盆栽 🌱</span>
+            <button type="button" class="btn-soft" id="btnFeedbackPlant" style="background:#FFF;">看盆栽 →</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px 14px;">
+          <div class="card-head" style="margin-bottom:6px;">
+            <span class="card-title" style="font-size:13.5px;">近 7 天备忘录</span>
+            <span class="muted" id="homeEntryCount">0 条</span>
+          </div>
+          <div class="week-strip" id="weekStrip" style="margin-bottom:10px;"></div>
+          <div id="homeRecentList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 心情圈 -->
+      <section class="tab-panel" id="panel-circle">
+        <div class="topic-banner">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+            <span class="topic-tag" style="margin-bottom:0;">今日暖心话题打卡</span>
+            <select id="simUserSelect" style="width:auto; padding:3px 8px; font-size:11px; background:#FFF; border-radius:999px;">
+              <option value="me">当前视角：自己</option>
+              <option value="aze">切换测试视角：室友阿泽</option>
+              <option value="xiaoman">切换测试视角：同学小满</option>
+            </select>
+          </div>
+          <div style="font-size:13px; font-weight:600;"># 今天有哪一件微小的事让你松了一口气？</div>
+          <div class="muted" style="margin-top:2px;">提示：单机版用于模拟多人互看互动；多手机真互通需接入后端</div>
+        </div>
+
+        <div class="seg-tabs" id="circleSubTabs">
+          <button type="button" class="seg-btn active" data-sub="plaza">动态广场</button>
+          <button type="button" class="seg-btn" data-sub="groups">兴趣小组</button>
+          <button type="button" class="seg-btn" data-sub="friends">好友安慰卡</button>
+        </div>
+
+        <div id="circle-plaza" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-head" style="margin-bottom:8px;">
+              <span class="card-title" style="font-size:14px;">发一条温和动态</span>
+              <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:4px;">
+                <input type="checkbox" id="chkAnonymous" checked /> 匿名发布
+              </label>
+            </div>
+            <textarea id="circlePostInput" style="min-height:60px;" placeholder="分享此刻的心情，系统会自动过滤攻击性词汇..."></textarea>
+            <button type="button" class="btn-primary" id="btnPublishPost">发布到广场</button>
+          </div>
+          <div id="plazaFeed" style="display:flex; flex-direction:column; gap:12px;"></div>
+        </div>
+
+        <div id="circle-groups" style="display:none; flex-direction:column; gap:10px;"></div>
+        <div id="circle-friends" style="display:none; flex-direction:column; gap:10px;"></div>
+      </section>
+
+      <!-- Tab 3: 统计报告（纯原生 Canvas 绘制，100% 离线可靠） -->
+      <section class="tab-panel" id="panel-stats">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">🌱 本周情绪生态盆栽</div>
+              <div class="muted">每条记录自动长成花朵、绿叶或微雨</div>
+            </div>
+            <button type="button" class="btn-soft" id="btnExportPlant" style="background:var(--text-main); color:#FAF9F6;">⬇️ 导出海报</button>
+          </div>
+          <div style="background:var(--bg-subtle); border-radius:14px; padding:12px; display:flex; justify-content:center; border:1px solid var(--border-soft);">
+            <canvas id="moodPlantCanvas" width="420" height="460" style="width:100%; max-width:340px; height:auto; border-radius:12px; box-shadow:0 8px 24px rgba(47,45,42,0.08);"></canvas>
+          </div>
+        </div>
+
+        <div class="stat-grid" id="statsSummaryGrid"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">近 7 天情绪分值 & 强度趋势</span>
+            <span class="muted">实线:情绪 虚线:强度</span>
+          </div>
+          <canvas id="nativeTrendCanvas" width="420" height="190" style="width:100%; height:auto; display:block;"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">情绪分布占比</span>
+          </div>
+          <canvas id="nativeDistCanvas" width="420" height="180" style="width:100%; height:auto; display:block;"></canvas>
+        </div>
+
+        <div class="card" id="monthlyReportCard"></div>
+      </section>
+
+      <!-- Tab 4: 咨询中心 -->
+      <section class="tab-panel" id="panel-consult">
+        <div class="disclaimer-bar">
+          ⚠️ <strong>重要红线声明：</strong>智能问诊 ≠ 医疗诊断！本系统仅作情绪风险初筛与疏导辅助，不替代医生或正规心理咨询。
+        </div>
+
+        <div class="seg-tabs" id="consultSubTabs">
+          <button type="button" class="seg-btn active" data-sub="screener">智能初筛 & AI</button>
+          <button type="button" class="seg-btn" data-sub="toolbox">疗愈音乐</button>
+          <button type="button" class="seg-btn" data-sub="counselor">咨询师预约</button>
+        </div>
+
+        <div id="consult-screener" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">情绪风险联动初筛（PHQ/GAD 简版）</span>
+              <span class="muted">近两周频率</span>
+            </div>
+            <div id="quizContainer"></div>
+            <button type="button" class="btn-primary" id="btnEvalQuiz" style="margin-top:10px;">生成分级评估提示</button>
+            <div id="quizResultBox"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">AI 情绪陪伴对话</div>
+                <div class="muted" id="aiModeLabel">智能多轮陪伴模式（支持接入真实大模型）</div>
+              </div>
+              <button type="button" class="btn-soft" id="btnToggleLlmCfg" style="font-size:11px; padding:4px 9px;">⚙️ 模型设置</button>
+            </div>
+            <div id="llmCfgPanel" style="display:none; background:var(--bg-subtle); padding:10px; border-radius:10px; margin-bottom:10px; border:1px solid var(--border-soft);">
+              <div class="muted" style="margin-bottom:6px;">填入兼容 OpenAI 格式的接口即可开启真 AI 对话（留空则使用内置多轮陪伴引擎）：</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <input type="text" id="llmBaseUrl" placeholder="API 地址（如 https://api.deepseek.com/v1）" style="background:#FFF; padding:6px 10px; font-size:12px;" />
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <input type="password" id="llmApiKey" placeholder="输入 API Key" style="background:#FFF; padding:6px 10px; font-size:12px;" />
+                  <input type="text" id="llmModel" placeholder="模型名（如 deepseek-chat）" style="background:#FFF; padding:6px 10px; font-size:12px;" />
+                </div>
+                <button type="button" class="btn-soft" id="btnSaveLlmCfg" style="background:var(--text-main); color:#FFF;">保存接口配置</button>
+              </div>
+            </div>
+            <div class="chat-box" id="aiChatBox">
+              <div class="msg ai">你好呀，我是心语陪伴助手 🌿。今天有什么让你感到开心或有压力的事，都可以和我说说。</div>
+            </div>
+            <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+              <button type="button" class="chip quick-ai" data-q="最近学业压力好大，有点睡不着">学业压力大睡不着</button>
+              <button type="button" class="chip quick-ai" data-q="觉得自己一直在内耗怎么办">总是在内耗怎么办</button>
+              <button type="button" class="chip" id="btnAiDailySummary" style="background:var(--mood-calm-bg); color:var(--mood-calm-text); border-color:var(--mood-calm-border);">✨ 生成今日心情小结</button>
+            </div>
+            <div class="comment-input-row">
+              <input type="text" id="aiChatInput" placeholder="输入你想倾诉的话..." />
+              <button type="button" class="btn-soft" id="btnSendAi" style="background:var(--text-main); color:#FFF;">发送</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="consult-toolbox" style="display:none; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">🎵 疗愈解压音乐 & 白噪音助眠</div>
+                <div class="muted" id="noiseStatus">未播放 · 10 首内置纯音乐可叠加自然白噪音</div>
+              </div>
+            </div>
+
+            <div class="muted" style="margin-bottom:6px;">内置解压纯音乐（零版权 · 纯离线演奏）</div>
+            <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-bottom:12px;">
+              <button type="button" class="btn-soft" id="btnPlayPiano" style="background:var(--mood-calm-bg); color:var(--mood-calm-text); border-color:var(--mood-calm-border); text-align:left; padding:9px 10px;">🎹 五声音阶钢琴</button>
+              <button type="button" class="btn-soft" id="btnPlayGuzheng" style="background:var(--mood-joy-bg); color:var(--mood-joy-text); border-color:var(--mood-joy-border); text-align:left; padding:9px 10px;">🍵 古筝流水泛音</button>
+              <button type="button" class="btn-soft" id="btnPlayMusicBox" style="background:var(--mood-sad-bg); color:var(--mood-sad-text); border-color:var(--mood-sad-border); text-align:left; padding:9px 10px;">🎶 森林八音盒</button>
+              <button type="button" class="btn-soft" id="btnPlayBell" style="background:var(--mood-anxious-bg); color:var(--mood-anxious-text); border-color:var(--mood-anxious-border); text-align:left; padding:9px 10px;">🎐 空灵风铃颂钵</button>
+              <button type="button" class="btn-soft" id="btnPlayRhodes" style="text-align:left; padding:9px 10px;">🌃 雨夜爵士电钢</button>
+              <button type="button" class="btn-soft" id="btnPlayFlute" style="text-align:left; padding:9px 10px;">🎋 竹林清笛悠扬</button>
+              <button type="button" class="btn-soft" id="btnPlayHarp" style="text-align:left; padding:9px 10px;">🌅 晨曦竖琴琶音</button>
+              <button type="button" class="btn-soft" id="btnPlayCello" style="text-align:left; padding:9px 10px;">🌙 深夜暖音和弦</button>
+              <button type="button" class="btn-soft" id="btnPlayStar" style="text-align:left; padding:9px 10px;">✨ 星夜冥想脉冲</button>
+              <button type="button" class="btn-soft" id="btnPlay432" style="text-align:left; padding:9px 10px;">🌌 432Hz 深度助眠</button>
+            </div>
+
+            <div class="muted" style="margin-bottom:6px;">自然环境白噪音（可单独或叠加音乐播放）</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <button type="button" class="btn-soft" id="btnNoiseRain">🌧️ 轻柔雨声</button>
+              <button type="button" class="btn-soft" id="btnNoiseWave">🌊 海浪潮汐</button>
+              <button type="button" class="btn-soft" id="btnNoiseFire">🔥 篝火暖炉</button>
+              <button type="button" class="btn-soft" id="btnNoiseStop" style="color:var(--danger-text);">⏹️ 停止全部</button>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; background:var(--bg-subtle); padding:8px 12px; border-radius:10px;">
+              <span class="muted" style="white-space:nowrap;">🔊 音量</span>
+              <input type="range" id="rngMusicVol" min="0.02" max="0.25" step="0.01" value="0.11" style="flex:1;" />
+            </div>
+
+            <div style="background:var(--bg-subtle); padding:9px 12px; border-radius:10px; margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span class="muted">⏱️ 睡前定时关闭（入睡后自动停播）</span>
+                <span id="sleepTimerReadout" style="font-size:12px; font-weight:600; color:var(--mood-calm-text);">未开启</span>
+              </div>
+              <div class="chip-wrap" id="sleepTimerChips" style="margin-bottom:8px;">
+                <button type="button" class="chip active" data-min="0">不定时</button>
+                <button type="button" class="chip" data-min="10">10 分钟</button>
+                <button type="button" class="chip" data-min="20">20 分钟</button>
+                <button type="button" class="chip" data-min="30">30 分钟</button>
+                <button type="button" class="chip" data-min="60">60 分钟</button>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="number" id="customSleepMin" min="1" max="240" placeholder="自定义分钟（如 45）" style="flex:1; padding:5px 9px; font-size:12px; background:#FFF; border:1px solid var(--border-soft); border-radius:8px;" />
+                <button type="button" class="btn-soft" id="btnSetCustomSleep" style="padding:5px 12px; font-size:12px; background:var(--text-main); color:#FFF;">设定定时</button>
+              </div>
+            </div>
+
+            <div style="padding-top:10px; border-top:1px solid var(--border-soft);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                <span class="muted">导入本地音乐（MP3/M4A/WAV）</span>
+                <label for="localAudioInput" class="btn-soft" style="position:relative; overflow:hidden; display:inline-flex; align-items:center; cursor:pointer;">
+                  <span>📂 导入本地音乐</span>
+                  <input type="file" id="localAudioInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+                </label>
+              </div>
+              <div id="localTrackList" style="display:flex; flex-direction:column; gap:5px;"></div>
+              <audio id="localAudioPlayer" controls style="width:100%; margin-top:8px; display:none;"></audio>
+            </div>
+          </div>
+        </div>
+
+        <div id="consult-counselor" style="display:none; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">认证高校/专业心理咨询师</div>
+                <div class="muted">支持添加本校心理中心或老师</div>
+              </div>
+              <button type="button" class="btn-soft" id="btnToggleAddCounselor">+ 添加本校老师</button>
+            </div>
+            <div id="addCounselorForm" style="display:none; background:var(--bg-subtle); padding:10px; border-radius:10px; margin-bottom:10px; border:1px solid var(--border-soft);">
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <input type="text" id="newCName" placeholder="名称（如：校心理咨询中心 · 李老师）" style="background:#FFF; padding:7px 10px; font-size:12px;" />
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <input type="text" id="newCFocus" placeholder="擅长方向（如：考前焦虑）" style="background:#FFF; padding:7px 10px; font-size:12px;" />
+                  <input type="text" id="newCFee" placeholder="费用（如：校内免费）" style="background:#FFF; padding:7px 10px; font-size:12px;" />
+                </div>
+                <button type="button" class="btn-soft" id="btnSaveCounselor" style="background:var(--text-main); color:#FFF;">保存并加入列表</button>
+              </div>
+            </div>
+            <div id="counselorList" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">我的预约与咨询档案</span>
+            </div>
+            <div id="bookingList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 5: 我的 -->
+      <section class="tab-panel" id="panel-profile">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div id="profileAvatarPreview" style="width:46px; height:46px; border-radius:50%; background:var(--bg-subtle); display:flex; align-items:center; justify-content:center; font-size:22px; border:1px solid var(--border-soft); overflow:hidden;">🎓</div>
+              <div>
+                <div style="font-size:15px; font-weight:700;" id="profileNamePreview">林同学</div>
+                <div class="muted">已记录 <span id="profileTotalCount">0</span> 天 · <span id="profileSchoolPreview">点击下方完善资料</span></div>
+              </div>
+            </div>
+            <button type="button" class="btn-soft" id="btnLockApp" style="background:var(--mood-anxious-bg); color:var(--mood-anxious-text); border-color:var(--mood-anxious-border);">📖 私密心事本</button>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px; padding-top:10px; border-top:1px solid var(--border-soft);">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                <span class="muted">选择头像（默认图标或从相册上传）</span>
+                <label for="avatarFileInput" class="btn-soft" style="position:relative; overflow:hidden; padding:4px 10px; font-size:11px; display:inline-flex; align-items:center; cursor:pointer;">
+                  <span>📷 从相册选择</span>
+                  <input type="file" id="avatarFileInput" accept="image/*" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+                </label>
+              </div>
+              <div class="chip-wrap" id="avatarPicker" style="margin-bottom:0;">
+                <button type="button" class="chip active" data-av="🎓">🎓</button>
+                <button type="button" class="chip" data-av="🌿">🌿</button>
+                <button type="button" class="chip" data-av="🐱">🐱</button>
+                <button type="button" class="chip" data-av="☀️">☀️</button>
+                <button type="button" class="chip" data-av="🎧">🎧</button>
+                <button type="button" class="chip" data-av="📖">📖</button>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div>
+                <div class="muted" style="margin-bottom:4px;">昵称</div>
+                <input type="text" id="profNickname" placeholder="输入你的昵称" />
+              </div>
+              <div>
+                <div class="muted" style="margin-bottom:4px;">年级</div>
+                <select id="profGrade">
+                  <option value="大一">大一</option>
+                  <option value="大二">大二</option>
+                  <option value="大三">大三</option>
+                  <option value="大四">大四</option>
+                  <option value="研究生">研究生</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="muted" style="margin-bottom:4px;">学校 / 专业（选填）</div>
+              <input type="text" id="profSchool" placeholder="例如：计算机学院 / 数字媒体" />
+            </div>
+
+            <div>
+              <div class="muted" style="margin-bottom:4px;">个人签名（给自己的一句鼓励）</div>
+              <input type="text" id="profBio" placeholder="慢慢来，允许自己有情绪起伏" />
+            </div>
+
+            <button type="button" class="btn-primary" id="btnSaveProfile">💾 保存个人资料</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">隐私安全中心</span></div>
+          <div class="switch-row">
+            <span>咨询档案与日记数据联动（默认关闭）</span>
+            <input type="checkbox" id="swSyncConsult" />
+          </div>
+          <div class="switch-row">
+            <span>心情圈敏感词防网暴过滤</span>
+            <input type="checkbox" id="swFilter" checked />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">数据导出与演示管理</span></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-soft" id="btnExportMd">导出情绪日记 (.txt)</button>
+            <button type="button" class="btn-soft" id="btnExportJson">导出 JSON 备份</button>
+            <button type="button" class="btn-soft" id="btnTriggerSos2">查看 12356 求助热线</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" id="bottomNav" aria-label="主导航">
+      <button type="button" class="nav-item active" data-tab="home"><span class="nav-icon">📝</span><span>首页</span></button>
+      <button type="button" class="nav-item" data-tab="circle"><span class="nav-icon">🫧</span><span>心情圈</span></button>
+      <button type="button" class="nav-item" data-tab="stats"><span class="nav-icon">🌱</span><span>盆栽统计</span></button>
+      <button type="button" class="nav-item" data-tab="consult"><span class="nav-icon">🩺</span><span>咨询</span></button>
+      <button type="button" class="nav-item" data-tab="profile"><span class="nav-icon">👤</span><span>我的</span></button>
+    </nav>
+  </div>
+
+  <!-- 紧急求助弹窗（支持一键跳转拨号） -->
+  <div class="modal-backdrop" id="sosModal">
+    <div class="modal-card">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title" style="color:var(--danger-text);">🆘 24小时心理危机干预与求助</span>
+        <button type="button" class="btn-soft" id="btnCloseSos">关闭</button>
+      </div>
+      <p class="muted">如果你正感到难以承受的痛苦，请不要独自硬撑，点击下方按钮即可直接跳转拨号页面：</p>
+      <div class="hotline-item" style="background:var(--danger-bg); border-color:#F5C6C2;">
+        <strong>全国统一心理援助热线：12356</strong>
+        <span class="muted">24 小时公益服务，全国统一接入心理疏导与危机干预</span>
+        <a href="tel:12356" class="btn-dial">📞 一键跳转拨打 12356</a>
+      </div>
+      <div class="hotline-item">
+        <strong>北京心理危机研究与干预中心</strong>
+        <span class="muted">24 小时危机干预专线</span>
+        <div class="btn-dial-row">
+          <a href="tel:01082951332" class="btn-dial-soft">📱 手机 010-82951332</a>
+          <a href="tel:8008101117" class="btn-dial-soft">☎️ 座机 800-810-1117</a>
+        </div>
+      </div>
+      <div class="hotline-item">
+        <strong>教育部华中师范大学心理援助热线</strong>
+        <span class="muted">面向高校学生与社会公众</span>
+        <a href="tel:4009678920" class="btn-dial-soft" style="width:100%; margin-top:8px;">📞 立即拨打 400-967-8920</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 预约咨询弹窗 -->
+  <div class="modal-backdrop" id="bookModal">
+    <div class="modal-card">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title">预约心理咨询</span>
+        <button type="button" class="btn-soft" id="btnCloseBook">取消</button>
+      </div>
+      <div id="bookCounselorName" style="font-size:14px; font-weight:600;"></div>
+      <select id="bookType">
+        <option value="文字咨询（45分钟）">文字咨询（45分钟）</option>
+        <option value="视频咨询（50分钟）">视频咨询（50分钟）</option>
+      </select>
+      <select id="bookSlot">
+        <option value="明天 14:00 - 14:50">明天 14:00 - 14:50</option>
+        <option value="周六 10:00 - 10:50（学生公益时段）">周六 10:00 - 10:50（学生公益时段）</option>
+        <option value="周日 19:30 - 20:20">周日 19:30 - 20:20</option>
+      </select>
+      <input type="text" id="bookTopic" placeholder="简述想聊的困扰（如：期末焦虑）" />
+      <button type="button" class="btn-primary" id="btnConfirmBook">确认提交预约</button>
+    </div>
+  </div>
+
+  <!-- 私密心事本专属页面（密码解锁后进入） -->
+  <div class="modal-backdrop" id="secretModal">
+    <div class="modal-card" style="max-height:85vh; overflow-y:auto;">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title">📖 我的私密心事本</span>
+        <button type="button" class="btn-soft" id="btnCloseSecret">关闭</button>
+      </div>
+      <div class="muted">这里的内容完全私密、不会同步到任何广场。</div>
+      <input type="text" id="secretTitle" placeholder="心事标题（如：今晚有点想家）" />
+      <textarea id="secretBody" placeholder="放心写下不想让任何人知道的心事..." style="min-height:90px; margin-bottom:4px;"></textarea>
+      <button type="button" class="btn-primary" id="btnSaveSecret">存入私密心事本</button>
+      <div style="border-top:1px solid var(--border-soft); padding-top:10px;">
+        <div class="muted" style="margin-bottom:6px;">已保存的心事</div>
+        <div id="secretList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- QQ/微信风格头像方框裁剪弹窗 -->
+  <div class="modal-backdrop" id="cropModal">
+    <div class="modal-card" style="text-align:center;">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title">✂️ 拖动并缩放裁剪头像</span>
+        <button type="button" class="btn-soft" id="btnCancelCrop">取消</button>
+      </div>
+      <p class="muted">拖动图片调整位置，虚线圈内为最终圆形头像</p>
+      <div class="crop-stage" id="cropStage">
+        <canvas id="cropCanvas" width="240" height="240" style="width:240px; height:240px; display:block;"></canvas>
+        <div class="crop-circle-guide"></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; background:var(--bg-subtle); padding:8px 12px; border-radius:10px;">
+        <span class="muted" style="white-space:nowrap;">🔍 缩放</span>
+        <input type="range" id="rngCropZoom" min="1" max="3" step="0.05" value="1" style="flex:1;" />
+      </div>
+      <button type="button" class="btn-primary" id="btnConfirmCrop">确认使用此头像</button>
+    </div>
+  </div>
+
+  <!-- 兴趣小组聊天与打卡监督室 -->
+  <div class="modal-backdrop" id="groupRoomModal">
+    <div class="modal-card" style="max-height:86vh; display:flex; flex-direction:column; gap:10px;">
+      <div class="card-head" style="margin-bottom:0;">
+        <div>
+          <div class="card-title" id="groupRoomTitle">兴趣小组</div>
+          <div class="muted" id="groupRoomDesc"></div>
+        </div>
+        <button type="button" class="btn-soft" id="btnCloseGroupRoom">关闭</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; background:var(--mood-calm-bg); color:var(--mood-calm-text); padding:8px 12px; border-radius:10px; font-size:12px;">
+        <span id="groupCheckinStat">今日打卡互相监督</span>
+        <button type="button" class="btn-soft" id="btnGroupCheckin" style="background:#FFF; color:var(--mood-calm-text); font-weight:600;">✅ 立即打卡</button>
+      </div>
+      <div id="groupChatFeed" style="flex:1; min-height:180px; max-height:280px; overflow-y:auto; background:var(--bg-subtle); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px;"></div>
+      <div class="comment-input-row">
+        <input type="text" id="groupMsgInput" placeholder="在小组里发言或互相鼓励..." style="background:#FFF;" />
+        <button type="button" class="btn-soft" id="btnSendGroupMsg" style="background:var(--text-main); color:#FFF;">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "moodnote_demo_v4";
+
+      const MOODS = {
+        joy: { label: "开心明朗", emoji: "☀️", score: 5, color: "#FCE7A2", border: "#F4C95D" },
+        calm: { label: "平静安稳", emoji: "🌿", score: 4, color: "#CBE6D3", border: "#88C49E" },
+        neutral: { label: "平淡一般", emoji: "☁️", score: 3, color: "#E8E6E1", border: "#C7C2B8" },
+        anxious: { label: "疲惫焦虑", emoji: "🌧️", score: 2, color: "#DDD6EE", border: "#AC9CD6" },
+        sad: { label: "低落难过", emoji: "🌊", score: 1, color: "#C9DFEC", border: "#84B3CF" },
+        angry: { label: "烦躁愤怒", emoji: "🔥", score: 2, color: "#F6D5CF", border: "#DF9387" }
+      };
+
+      const PRIVACY_LABELS = { private: "🔒 完全私密", friends: "👥 仅好友可见", public: "🌍 已公开" };
+      const pad = (n) => String(n).padStart(2, "0");
+      const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const todayStr = fmtDate(new Date());
+
+      function buildInitialState() {
+        const base = new Date();
+        const dayOffset = (n) => {
+          const d = new Date(base);
+          d.setDate(base.getDate() - n);
+          return fmtDate(d);
+        };
+        return {
+          profile: { avatar: "🎓", avatarImg: "", nickname: "林同学", grade: "大二", school: "", bio: "慢慢来，允许自己有情绪起伏" },
+          pin: "1234",
+          secAnswer: "心语",
+          secretNotes: [{ id: "s1", date: todayStr, title: "写给自己的悄悄话", body: "今天虽然有点累，但还是坚持完成了任务，辛苦啦。" }],
+          entries: [
+            { id: "e1", date: dayOffset(6), mood: "joy", intensity: 4, tags: ["运动", "睡眠"], note: "早睡早起去操场跑了步，状态不错！", privacy: "friends" },
+            { id: "e2", date: dayOffset(5), mood: "calm", intensity: 4, tags: ["独处"], note: "图书馆安静自习一下午，完成了文献综述。", privacy: "private" },
+            { id: "e3", date: dayOffset(4), mood: "neutral", intensity: 3, tags: ["学业"], note: "小组作业分工有点小卡顿，但还能推进。", privacy: "private" },
+            { id: "e4", date: dayOffset(3), mood: "anxious", intensity: 2, tags: ["学业", "睡眠"], note: "临近答辩有点紧张，凌晨两点才睡着。", privacy: "private" },
+            { id: "e5", date: dayOffset(2), mood: "sad", intensity: 2, tags: ["人际", "学业"], note: "被导师退回一版稿子，有点怀疑自己。", privacy: "public" },
+            { id: "e6", date: dayOffset(1), mood: "calm", intensity: 3, tags: ["家庭", "独处"], note: "和家里通了电话，心里踏实了很多。", privacy: "private" }
+          ],
+          posts: [
+            { id: "p1", diaryDate: "", author: "匿名小树苗", avatar: "🌱", mood: "anxious", text: "论文改到第五版还是有点焦虑，希望今晚能睡个好觉。", likes: 12, liked: false, comments: ["抱抱你！改完一版就是进步，今晚早点休息~"] },
+            { id: "p2", diaryDate: "", author: "晚风学姐", avatar: "🍃", mood: "calm", text: "今天在食堂买到了刚出锅的烤红薯，瞬间觉得生活又温柔了一点。", likes: 19, liked: true, comments: ["烤红薯真的超治愈！"] }
+          ],
+          groups: [
+            { id: "g1", name: "学业压力互助角", desc: "论文、考研、期末周抱团取暖", members: 342, joined: true, messages: [{ sender: "小满", text: "今天终于把开题报告第一稿写完啦！大家加油！" }] },
+            { id: "g2", name: "内耗自救指南", desc: "练习课题分离，停止过度自我责怪", members: 518, joined: false, messages: [{ sender: "阿泽（室友）", text: "别想太多，先去吃顿好吃的再说~" }] },
+            { id: "g3", name: "睡眠调节打卡组", desc: "23:30 放下手机，互相监督早睡", members: 276, joined: false, messages: [{ sender: "林同学", text: "✅ 今日早睡打卡：今晚准备听 20 分钟雨声就睡！" }] }
+          ],
+          comfortCards: [],
+          customCounselors: [],
+          friends: [
+            { id: "f1", name: "阿泽（室友）", mood: "joy", note: "今天答辩顺利通过啦！", cardSent: false },
+            { id: "f2", name: "小满", mood: "anxious", note: "实习面试好紧张...", cardSent: false }
+          ],
+          bookings: [
+            { id: "b1", counselor: "陈静 国家二级心理咨询师", type: "文字咨询（45分钟）", slot: "本周五 15:00 - 15:45", topic: "毕业焦虑梳理", status: "已预约" }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return buildInitialState();
+          const parsed = JSON.parse(raw);
+          return parsed && parsed.entries ? parsed : buildInitialState();
+        } catch (err) {
+          return buildInitialState();
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+      }
+
+      let state = loadState();
+      let selectedMood = "calm";
+      let selectedIntensity = 3;
+      let selectedTags = new Set();
+      let selectedPrivacy = "private";
+      let quizScores = [0, 0, 0, 0, 0];
+      let bookingTargetName = "";
+      let toastTimer = null;
+
+      const toastEl = document.getElementById("toast");
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+      }
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      // 底部 Tab 切换
+      function switchTab(tab) {
+        document.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.tab === tab));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+        if (tab === "stats") renderStats();
+      }
+      document.getElementById("bottomNav").addEventListener("click", (e) => {
+        const btn = e.target.closest(".nav-item");
+        if (btn) switchTab(btn.dataset.tab);
+      });
+      document.getElementById("btnGoScreen").addEventListener("click", () => switchTab("consult"));
+      document.getElementById("btnGoPlant").addEventListener("click", () => switchTab("stats"));
+      document.getElementById("btnFeedbackPlant").addEventListener("click", () => switchTab("stats"));
+
+      // 首页表单与 7 天色块条
+      const entryDateInput = document.getElementById("entryDate");
+      entryDateInput.value = todayStr;
+
+      const PRIV_ORDER = ["private", "friends", "public"];
+      const PRIV_TEXT_MAP = { private: "🔒 完全私密", friends: "👥 仅好友可见", public: "🌍 公开到心情圈" };
+
+      function updateMemoHeader() {
+        const m = MOODS[selectedMood] || MOODS.calm;
+        const dStr = entryDateInput.value || todayStr;
+        const dayText = dStr === todayStr ? "今天" : dStr.slice(5);
+        document.getElementById("formTitle").textContent = `${m.emoji} ${m.label} · ${dayText}`;
+        document.getElementById("intensityLabel").textContent = `强度 ${selectedIntensity}/5`;
+        document.getElementById("btnCyclePrivacy").textContent = PRIV_TEXT_MAP[selectedPrivacy] || "🔒 完全私密";
+      }
+
+      function loadDateIntoForm(dateStr) {
+        entryDateInput.value = dateStr;
+        const found = state.entries.find((x) => x.date === dateStr);
+        if (found) {
+          selectedMood = found.mood;
+          selectedIntensity = found.intensity || 3;
+          selectedTags = new Set(found.tags || []);
+          selectedPrivacy = found.privacy || "private";
+          document.getElementById("entryNote").value = found.note || "";
+        } else {
+          selectedMood = "calm";
+          selectedIntensity = 3;
+          selectedTags = new Set();
+          selectedPrivacy = "private";
+          document.getElementById("entryNote").value = "";
+        }
+        document.querySelectorAll("#moodSelector .memo-emoji-btn").forEach((b) => b.classList.toggle("active", b.dataset.mood === selectedMood));
+        document.querySelectorAll(".int-dot").forEach((b) => b.classList.toggle("active", Number(b.dataset.val) <= selectedIntensity));
+        document.querySelectorAll("#tagSelector .chip").forEach((c) => c.classList.toggle("active", selectedTags.has(c.dataset.tag)));
+        updateMemoHeader();
+        renderWeekStrip();
+      }
+
+      function renderWeekStrip() {
+        const strip = document.getElementById("weekStrip");
+        const base = new Date();
+        const items = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(base);
+          d.setDate(base.getDate() - i);
+          const dStr = fmtDate(d);
+          const entry = state.entries.find((x) => x.date === dStr);
+          const moodAttr = entry ? `data-mood="${entry.mood}"` : "";
+          const emoji = entry ? (MOODS[entry.mood]?.emoji || "🌿") : "·";
+          const sel = dStr === entryDateInput.value ? "selected" : "";
+          items.push(`
+            <button type="button" class="day-pill ${sel}" data-date="${dStr}" ${moodAttr}>
+              <span>${dStr.slice(8)}日</span>
+              <span style="font-size:15px;">${emoji}</span>
+            </button>
+          `);
+        }
+        strip.innerHTML = items.join("");
+      }
+
+      document.getElementById("weekStrip").addEventListener("click", (e) => {
+        const pill = e.target.closest(".day-pill[data-date]");
+        if (pill) loadDateIntoForm(pill.dataset.date);
+      });
+
+      entryDateInput.addEventListener("change", () => {
+        if (entryDateInput.value) loadDateIntoForm(entryDateInput.value);
+      });
+
+      document.getElementById("moodSelector").addEventListener("click", (e) => {
+        const btn = e.target.closest(".memo-emoji-btn");
+        if (!btn) return;
+        selectedMood = btn.dataset.mood;
+        document.querySelectorAll("#moodSelector .memo-emoji-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        updateMemoHeader();
+      });
+
+      document.getElementById("intensityDots").addEventListener("click", (e) => {
+        const btn = e.target.closest(".int-dot");
+        if (!btn) return;
+        selectedIntensity = Number(btn.dataset.val);
+        document.querySelectorAll(".int-dot").forEach((b) => b.classList.toggle("active", Number(b.dataset.val) <= selectedIntensity));
+        updateMemoHeader();
+      });
+
+      document.getElementById("tagSelector").addEventListener("click", (e) => {
+        const chip = e.target.closest(".chip");
+        if (!chip) return;
+        const tag = chip.dataset.tag;
+        if (selectedTags.has(tag)) selectedTags.delete(tag); else selectedTags.add(tag);
+        chip.classList.toggle("active", selectedTags.has(tag));
+      });
+
+      document.getElementById("btnToggleTags").addEventListener("click", (e) => {
+        document.getElementById("memoTagDrawer").classList.toggle("open");
+        e.target.classList.toggle("active");
+      });
+
+      document.getElementById("btnCyclePrivacy").addEventListener("click", () => {
+        const idx = PRIV_ORDER.indexOf(selectedPrivacy);
+        selectedPrivacy = PRIV_ORDER[(idx + 1) % PRIV_ORDER.length];
+        updateMemoHeader();
+      });
+
+      document.getElementById("btnSaveEntry").addEventListener("click", () => {
+        const date = entryDateInput.value || todayStr;
+        const note = document.getElementById("entryNote").value.trim();
+        const newEntry = {
+          id: "e" + Date.now(),
+          date,
+          mood: selectedMood,
+          intensity: selectedIntensity,
+          tags: Array.from(selectedTags),
+          note,
+          privacy: selectedPrivacy
+        };
+        const idx = state.entries.findIndex((x) => x.date === date);
+        if (idx >= 0) state.entries[idx] = newEntry; else state.entries.unshift(newEntry);
+
+        // 去重联动心情圈
+        const linkedIdx = state.posts.findIndex((p) => p.diaryDate === date);
+        if (selectedPrivacy === "public" && note) {
+          if (linkedIdx >= 0) {
+            state.posts[linkedIdx].mood = selectedMood;
+            state.posts[linkedIdx].avatar = MOODS[selectedMood].emoji;
+            state.posts[linkedIdx].text = note;
+          } else {
+            state.posts.unshift({
+              id: "p" + Date.now(),
+              diaryDate: date,
+              author: "匿名同学",
+              avatar: MOODS[selectedMood].emoji,
+              mood: selectedMood,
+              text: note,
+              likes: 1,
+              liked: false,
+              comments: []
+            });
+          }
+        } else if (linkedIdx >= 0) {
+          state.posts.splice(linkedIdx, 1);
+        }
+
+        saveState();
+        document.getElementById("entryNote").value = "";
+        selectedMood = "calm";
+        selectedIntensity = 3;
+        selectedTags.clear();
+        selectedPrivacy = "private";
+        document.querySelectorAll("#moodSelector .memo-emoji-btn").forEach((b) => b.classList.toggle("active", b.dataset.mood === "calm"));
+        document.querySelectorAll(".int-dot").forEach((b) => b.classList.toggle("active", Number(b.dataset.val) <= 3));
+        document.querySelectorAll("#tagSelector .chip").forEach((c) => c.classList.remove("active"));
+        document.getElementById("memoTagDrawer").classList.remove("open");
+        document.getElementById("btnToggleTags").classList.remove("active");
+        updateMemoHeader();
+        renderWeekStrip();
+        renderHome();
+        renderCircle();
+        const fb = document.getElementById("saveFeedback");
+        document.getElementById("saveFeedbackText").textContent = `✅ ${date} 已保存并更新本周情绪盆栽！`;
+        fb.classList.add("show");
+        showToast(selectedPrivacy === "public" ? "已保存并同步到心情圈" : "已保存今日情绪");
+      });
+
+
+      const SHORT_MOOD = { joy: "明朗", calm: "平静", neutral: "平淡", anxious: "疲惫", sad: "低落", angry: "烦躁" };
+      const WEEK_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      function renderDesktopWidget() {
+        const todayEntry = state.entries.find((x) => x.date === todayStr);
+        const curMood = todayEntry ? todayEntry.mood : "calm";
+        const mInfo = MOODS[curMood] || MOODS.calm;
+
+        document.getElementById("widgetTop").setAttribute("data-mood", curMood);
+        document.getElementById("widgetBigEmoji").textContent = mInfo.emoji;
+        document.getElementById("widgetTodayMood").textContent = todayEntry ? SHORT_MOOD[curMood] : "未打卡";
+        document.getElementById("widgetTodayStatus").textContent = todayEntry
+          ? (todayEntry.note ? `已记录：${todayEntry.note.slice(0, 14)}${todayEntry.note.length > 14 ? "…" : ""}` : "已快速保存今日心情（可随时点右上角补充）")
+          : "点下方图标，不用写字直接保存今天";
+        document.getElementById("widgetDateText").textContent = `${todayStr.slice(5).replace("-", "/")} · 今天`;
+
+        document.querySelectorAll("#widgetTapRow .widget-tap-btn").forEach((b) => {
+          b.classList.toggle("active", Boolean(todayEntry && b.dataset.mood === curMood));
+        });
+
+        // 渲染近 5 天（仿天气卡片下方的 Fri Sat Sun Mon Tue）
+        const days = [];
+        const base = new Date();
+        for (let i = 4; i >= 0; i--) {
+          const d = new Date(base);
+          d.setDate(base.getDate() - i);
+          const dStr = fmtDate(d);
+          const ent = state.entries.find((x) => x.date === dStr);
+          const ico = ent ? (MOODS[ent.mood]?.emoji || "🌿") : "·";
+          const txt = ent ? SHORT_MOOD[ent.mood] : "未记";
+          days.push(`
+            <div class="w-day ${i === 0 ? "today" : ""}" data-date="${dStr}">
+              <span class="w-day-lbl">${i === 0 ? "今天" : WEEK_NAMES[d.getDay()]}</span>
+              <span class="w-day-ico">${ico}</span>
+              <span class="w-day-txt">${txt}</span>
+            </div>
+          `);
+        }
+        document.getElementById("widget5Days").innerHTML = days.join("");
+      }
+
+      // 点一下小卡片心情图标：不用写字直接保存今天！
+      document.getElementById("widgetTapRow").addEventListener("click", (e) => {
+        const btn = e.target.closest(".widget-tap-btn");
+        if (!btn) return;
+        const mood = btn.dataset.mood;
+        const idx = state.entries.findIndex((x) => x.date === todayStr);
+        if (idx >= 0) {
+          state.entries[idx].mood = mood;
+        } else {
+          state.entries.unshift({
+            id: "e" + Date.now(),
+            date: todayStr,
+            mood,
+            intensity: 3,
+            tags: [],
+            note: "",
+            privacy: "private"
+          });
+        }
+        saveState();
+        renderDesktopWidget();
+        renderWeekStrip();
+        renderHome();
+        showToast(`已快速保存今日心情：${SHORT_MOOD[mood]}（不用写字）`);
+      });
+
+      // 点击 5 天卡片中的某一天，展开下方备忘录直接修改补充
+      document.getElementById("widget5Days").addEventListener("click", (e) => {
+        const dayEl = e.target.closest(".w-day[data-date]");
+        if (!dayEl) return;
+        document.getElementById("memoEditorCard").style.display = "flex";
+        loadDateIntoForm(dayEl.dataset.date);
+      });
+
+      document.getElementById("btnToggleMemoEditor").addEventListener("click", () => {
+        const card = document.getElementById("memoEditorCard");
+        const isHidden = card.style.display === "none";
+        card.style.display = isHidden ? "flex" : "none";
+        if (isHidden) loadDateIntoForm(todayStr);
+      });
+
+      function renderHome() {
+        renderDesktopWidget();
+        const sorted = [...state.entries].sort((a, b) => b.date.localeCompare(a.date));
+        document.getElementById("homeEntryCount").textContent = `${sorted.length} 条`;
+        document.getElementById("profileTotalCount").textContent = sorted.length;
+
+        const recent3 = sorted.slice(0, 3);
+        const lowCount = recent3.filter((x) => x.mood === "sad" || x.mood === "anxious" || x.intensity <= 2).length;
+        document.getElementById("homeAiTipText").textContent = lowCount >= 2
+          ? "留意到你近期有连续低落或疲惫信号，建议花 1 分钟做个初筛或听听白噪音。"
+          : "记录每天心情，自动长成专属情绪生态盆栽并监测连续低落信号。";
+
+        document.getElementById("homeRecentList").innerHTML = sorted.slice(0, 5).map((item) => {
+          const m = MOODS[item.mood] || MOODS.neutral;
+          const tags = (item.tags || []).map((t) => `<span class="chip" style="padding:2px 8px; font-size:11px;">#${esc(t)}</span>`).join("");
+          return `
+            <div style="padding:11px 12px; background:var(--bg-subtle); border-radius:12px; border:1px solid var(--border-soft);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong style="font-size:13px;">${item.date}</strong>
+                  <span class="badge" data-mood="${item.mood}">${m.emoji} ${m.label} · 强度${item.intensity}</span>
+                </div>
+                <span class="muted" style="font-size:11px;">${PRIVACY_LABELS[item.privacy] || PRIVACY_LABELS.private}</span>
+              </div>
+              <div style="font-size:13px;">${item.note ? esc(item.note) : '<span class="muted">（仅打卡，未写文字）</span>'}</div>
+              ${tags ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">${tags}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+
+      // 心情圈
+      document.getElementById("circleSubTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".seg-btn");
+        if (!btn) return;
+        const sub = btn.dataset.sub;
+        document.querySelectorAll("#circleSubTabs .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        ["plaza", "groups", "friends"].forEach((s) => {
+          document.getElementById(`circle-${s}`).style.display = s === sub ? "flex" : "none";
+        });
+      });
+
+      const SENSITIVE_WORDS = ["去死", "废柴", "活该", "滚"];
+      document.getElementById("btnPublishPost").addEventListener("click", () => {
+        const txt = document.getElementById("circlePostInput").value.trim();
+        if (!txt) return showToast("先写点什么再发布吧");
+        if (document.getElementById("swFilter").checked && SENSITIVE_WORDS.some((w) => txt.includes(w))) {
+          return showToast("内容触发防网暴过滤，请调整措辞");
+        }
+        const anon = document.getElementById("chkAnonymous").checked;
+        const simRole = document.getElementById("simUserSelect").value;
+        const roleMap = {
+          aze: { name: "阿泽（室友）", av: "🏀" },
+          xiaoman: { name: "小满", av: "🌻" }
+        };
+        const authorName = anon ? "匿名同学" : (roleMap[simRole]?.name || (state.profile && state.profile.nickname) || "林同学");
+        const authorAv = anon ? "🫧" : (roleMap[simRole]?.av || (state.profile && state.profile.avatar) || "🎓");
+        state.posts.unshift({
+          id: "p" + Date.now(), diaryDate: "",
+          author: authorName,
+          avatar: authorAv,
+          mood: selectedMood, text: txt, likes: 0, liked: false, comments: []
+        });
+        saveState();
+        document.getElementById("circlePostInput").value = "";
+        renderCircle();
+        showToast("已发布到温和广场");
+      });
+
+      function renderCircle() {
+        document.getElementById("plazaFeed").innerHTML = state.posts.map((p) => {
+          const m = MOODS[p.mood] || MOODS.calm;
+          const commentsHtml = p.comments.map((c) => `<div>💬 ${esc(c)}</div>`).join("");
+          return `
+            <div class="card" data-post-id="${p.id}">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <div style="width:34px; height:34px; border-radius:50%; background:var(--bg-subtle); display:flex; align-items:center; justify-content:center; border:1px solid var(--border-soft);">${p.avatar}</div>
+                  <div>
+                    <div style="font-size:13px; font-weight:600;">${esc(p.author)}</div>
+                    <span class="badge" data-mood="${p.mood}">${m.emoji} ${m.label}</span>
+                  </div>
+                </div>
+                <button type="button" class="muted" data-action="hide-post" style="font-size:11px;">屏蔽</button>
+              </div>
+              <div style="font-size:13px; margin-bottom:8px;">${esc(p.text)}</div>
+              <div class="post-actions">
+                <button type="button" class="action-btn ${p.liked ? "liked" : ""}" data-action="like-post">${p.liked ? "❤️ 已抱抱" : "🤍 抱抱"} (${p.likes})</button>
+              </div>
+              <div class="comments-box">
+                ${commentsHtml || '<span class="muted">留下一句温和的安慰吧...</span>'}
+                <div class="comment-input-row">
+                  <input type="text" placeholder="写句暖心回复..." class="reply-input" />
+                  <button type="button" class="btn-soft" data-action="send-reply">发送</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("circle-groups").innerHTML = state.groups.map((g) => `
+          <div class="card" data-gid="${g.id}" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="flex:1; cursor:pointer;" data-action="enter-group">
+              <div style="font-size:14px; font-weight:600;">${esc(g.name)}</div>
+              <div class="muted">${esc(g.desc)} · ${g.members} 人</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn-soft" data-action="enter-group" style="background:var(--mood-calm-bg); color:var(--mood-calm-text); border-color:var(--mood-calm-border);">进入聊天</button>
+              <button type="button" class="btn-soft" data-action="toggle-group" style="${g.joined ? "background:var(--text-main); color:#FFF;" : ""}">
+                ${g.joined ? "已加入" : "+ 加入"}
+              </button>
+            </div>
+          </div>
+        `).join("");
+
+        const simRole = document.getElementById("simUserSelect").value || "me";
+        const myName = (state.profile && state.profile.nickname) || "林同学";
+        const roleUsers = {
+          me: { id: "me", name: myName, mood: "calm", note: "正在记录日常情绪" },
+          aze: { id: "aze", name: "阿泽（室友）", mood: "joy", note: "今天答辩顺利通过啦！" },
+          xiaoman: { id: "xiaoman", name: "小满", mood: "anxious", note: "实习面试好紧张..." }
+        };
+        const currentUser = roleUsers[simRole] || roleUsers.me;
+        const allCards = state.comfortCards || [];
+        const receivedCards = allCards.filter((c) => c.to === simRole);
+
+        const inboxHtml = `
+          <div class="card" style="background:linear-gradient(135deg, #FFF7E0, #FFFFFF); border-color:#EFE4C4;">
+            <div class="card-head" style="margin-bottom:6px;">
+              <span class="card-title" style="font-size:14px;">💌 ${esc(currentUser.name)} 收到的安慰卡</span>
+              <span class="badge" data-mood="joy">共 ${receivedCards.length} 张</span>
+            </div>
+            ${receivedCards.length
+              ? receivedCards.map((c) => `<div style="font-size:12.5px; padding:6px 8px; background:#FFF; border-radius:8px; border:1px solid #EFE4C4; margin-top:5px;">来自 <strong>${esc(c.fromName)}</strong>：${esc(c.text)} <span class="muted">(${c.time})</span></div>`).join("")
+              : '<div class="muted">当前视角下还没有收到安慰卡，切换其他视角给TA发一张试试吧~</div>'}
+          </div>
+        `;
+
+        const otherFriends = Object.values(roleUsers).filter((u) => u.id !== simRole);
+        const friendsHtml = otherFriends.map((f) => {
+          const m = MOODS[f.mood] || MOODS.calm;
+          const sentCount = allCards.filter((c) => c.from === simRole && c.to === f.id).length;
+          return `
+            <div class="card" data-fid="${f.id}">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:14px;">${esc(f.name)}</strong>
+                <span class="badge" data-mood="${f.mood}">${m.emoji} ${m.label}</span>
+              </div>
+              <div class="muted" style="margin-bottom:8px;">公开动态：${esc(f.note)}</div>
+              <button type="button" class="btn-soft" data-action="send-card">
+                ${sentCount > 0 ? `💌 再送一张安慰卡（已送 ${sentCount} 张）` : "💌 送出一张专属安慰卡片"}
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("circle-friends").innerHTML = inboxHtml + friendsHtml;
+      }
+
+      document.getElementById("plazaFeed").addEventListener("click", (e) => {
+        const card = e.target.closest("[data-post-id]");
+        if (!card) return;
+        const post = state.posts.find((x) => x.id === card.dataset.postId);
+        const btn = e.target.closest("[data-action]");
+        if (!post || !btn) return;
+        const act = btn.dataset.action;
+        if (act === "like-post") {
+          post.liked = !post.liked;
+          post.likes += post.liked ? 1 : -1;
+          saveState();
+          renderCircle();
+        } else if (act === "hide-post") {
+          state.posts = state.posts.filter((x) => x.id !== post.id);
+          saveState();
+          renderCircle();
+          showToast("已屏蔽该动态");
+        } else if (act === "send-reply") {
+          const inp = card.querySelector(".reply-input");
+          const val = inp.value.trim();
+          if (!val) return showToast("请输入回复内容");
+          if (SENSITIVE_WORDS.some((w) => val.includes(w))) return showToast("回复包含不友善词汇，已拦截");
+          post.comments.push(val);
+          saveState();
+          renderCircle();
+          showToast("已送出温和安慰");
+        }
+      });
+
+      let activeGroupId = null;
+
+      function getActiveRoleName() {
+        const simRole = document.getElementById("simUserSelect").value || "me";
+        if (simRole === "aze") return "阿泽（室友）";
+        if (simRole === "xiaoman") return "小满";
+        return (state.profile && state.profile.nickname) || "林同学";
+      }
+
+      function openGroupRoom(gid) {
+        const g = state.groups.find((x) => x.id === gid);
+        if (!g) return;
+        activeGroupId = gid;
+        if (!g.joined) { g.joined = true; g.members++; saveState(); renderCircle(); }
+        document.getElementById("groupRoomTitle").textContent = g.name;
+        document.getElementById("groupRoomDesc").textContent = `${g.desc} · ${g.members} 人`;
+        const msgs = g.messages || [];
+        document.getElementById("groupChatFeed").innerHTML = msgs.length
+          ? msgs.map((m) => `<div style="background:#FFF; padding:8px 10px; border-radius:10px; border:1px solid var(--border-soft); font-size:12.5px;"><strong>${esc(m.sender)}：</strong>${esc(m.text)}</div>`).join("")
+          : '<div class="muted">还没有发言，来发第一句打卡吧~</div>';
+        document.getElementById("groupRoomModal").classList.add("open");
+      }
+
+      document.getElementById("btnCloseGroupRoom").addEventListener("click", () => {
+        document.getElementById("groupRoomModal").classList.remove("open");
+      });
+
+      document.getElementById("btnGroupCheckin").addEventListener("click", () => {
+        const g = state.groups.find((x) => x.id === activeGroupId);
+        if (!g) return;
+        g.messages = g.messages || [];
+        g.messages.push({ sender: getActiveRoleName(), text: `✅ 已完成今日「${g.name}」目标打卡，大家一起坚持！` });
+        saveState();
+        openGroupRoom(activeGroupId);
+        showToast("小组打卡成功");
+      });
+
+      document.getElementById("btnSendGroupMsg").addEventListener("click", () => {
+        const inp = document.getElementById("groupMsgInput");
+        const txt = inp.value.trim();
+        if (!txt) return showToast("请输入聊天内容");
+        const g = state.groups.find((x) => x.id === activeGroupId);
+        if (!g) return;
+        g.messages = g.messages || [];
+        g.messages.push({ sender: getActiveRoleName(), text: txt });
+        inp.value = "";
+        saveState();
+        openGroupRoom(activeGroupId);
+      });
+
+      document.getElementById("circle-groups").addEventListener("click", (e) => {
+        const card = e.target.closest("[data-gid]");
+        if (!card) return;
+        const gid = card.dataset.gid;
+        const actEl = e.target.closest("[data-action]");
+        if (!actEl) return;
+        if (actEl.dataset.action === "enter-group") {
+          openGroupRoom(gid);
+        } else if (actEl.dataset.action === "toggle-group") {
+          const g = state.groups.find((x) => x.id === gid);
+          g.joined = !g.joined;
+          g.members += g.joined ? 1 : -1;
+          saveState();
+          renderCircle();
+          if (g.joined) openGroupRoom(gid);
+        }
+      });
+
+      document.getElementById("simUserSelect").addEventListener("change", () => {
+        renderCircle();
+        showToast(`已切换测试视角：${getActiveRoleName()}`);
+      });
+
+      document.getElementById("circle-friends").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-action='send-card']");
+        if (!btn) return;
+        const toId = e.target.closest("[data-fid]").dataset.fid;
+        const simRole = document.getElementById("simUserSelect").value || "me";
+        state.comfortCards = state.comfortCards || [];
+        state.comfortCards.unshift({
+          from: simRole,
+          fromName: getActiveRoleName(),
+          to: toId,
+          text: "抱抱你，今天也辛苦啦，一切都会慢慢好起来的 🌿",
+          time: new Date().toTimeString().slice(0, 5)
+        });
+        saveState();
+        renderCircle();
+        showToast("已送出一张专属安慰卡");
+      });
+
+      // 盆栽与纯原生 Canvas 图表（零外部 CDN 依赖）
+      function renderMoodPlant() {
+        const pCanvas = document.getElementById("moodPlantCanvas");
+        if (!pCanvas) return;
+        const pctx = pCanvas.getContext("2d");
+        const W = pCanvas.width, H = pCanvas.height;
+
+        const grad = pctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, "#FBF8F1");
+        grad.addColorStop(1, "#F2EDE2");
+        pctx.fillStyle = grad;
+        pctx.fillRect(0, 0, W, H);
+
+        pctx.strokeStyle = "#E2DACB";
+        pctx.lineWidth = 2;
+        pctx.strokeRect(14, 14, W - 28, H - 28);
+
+        pctx.fillStyle = "#2F2D2A";
+        pctx.font = "bold 17px sans-serif";
+        pctx.textAlign = "center";
+        pctx.fillText("心语 MoodNote · 本周情绪生态盆栽", W / 2, 46);
+
+        const sorted = [...state.entries].sort((a, b) => a.date.localeCompare(b.date));
+        const recent = sorted.slice(-7);
+
+        pctx.fillStyle = "#7C776F";
+        pctx.font = "12px sans-serif";
+        const rangeText = recent.length ? `${recent[0].date} 至 ${recent[recent.length - 1].date}（共 ${recent.length} 天）` : "暂无记录";
+        pctx.fillText(rangeText, W / 2, 68);
+
+        const posCount = recent.filter((x) => x.mood === "joy" || x.mood === "calm").length;
+        pctx.fillStyle = `rgba(252, 231, 162, ${0.25 + (posCount / Math.max(1, recent.length)) * 0.45})`;
+        pctx.beginPath(); pctx.arc(W * 0.78, 128, 36, 0, Math.PI * 2); pctx.fill();
+
+        const baseX = W / 2, baseY = 335, count = recent.length || 1;
+        recent.forEach((entry, idx) => {
+          const t = count === 1 ? 0 : (idx / (count - 1)) * 2 - 1;
+          const spreadX = t * 115;
+          const height = 95 + (entry.intensity || 3) * 22 + (idx % 2) * 14;
+          const endX = baseX + spreadX, endY = baseY - height;
+          const ctrlX = baseX + spreadX * 0.45, ctrlY = baseY - height * 0.55;
+
+          pctx.strokeStyle = entry.mood === "sad" ? "#6F8FA6" : entry.mood === "anxious" ? "#8E7CB8" : "#5D8B6E";
+          pctx.lineWidth = 3.2; pctx.lineCap = "round";
+          pctx.beginPath(); pctx.moveTo(baseX + t * 18, baseY); pctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY); pctx.stroke();
+
+          const r = 10 + (entry.intensity || 3) * 2.8;
+          if (entry.mood === "joy") {
+            for (let k = 0; k < 6; k++) {
+              const ang = (k * Math.PI) / 3;
+              pctx.fillStyle = "#FCE7A2"; pctx.strokeStyle = "#F4C95D"; pctx.lineWidth = 1.2;
+              pctx.beginPath(); pctx.arc(endX + Math.cos(ang) * r * 0.65, endY + Math.sin(ang) * r * 0.65, r * 0.48, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+            }
+            pctx.fillStyle = "#E67E22"; pctx.beginPath(); pctx.arc(endX, endY, r * 0.42, 0, Math.PI * 2); pctx.fill();
+          } else if (entry.mood === "calm") {
+            pctx.fillStyle = "#CBE6D3"; pctx.strokeStyle = "#6BB085"; pctx.lineWidth = 1.5;
+            for (let a of [-0.6, 0, 0.6]) {
+              pctx.save(); pctx.translate(endX, endY); pctx.rotate(a);
+              pctx.beginPath(); pctx.ellipse(0, -r * 0.55, r * 0.36, r * 0.65, 0, 0, Math.PI * 2); pctx.fill(); pctx.stroke(); pctx.restore();
+            }
+          } else if (entry.mood === "anxious") {
+            pctx.fillStyle = "#DDD6EE"; pctx.strokeStyle = "#9A87C9"; pctx.lineWidth = 1.5;
+            pctx.beginPath(); pctx.arc(endX, endY, r * 0.72, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+            pctx.fillStyle = "#9A87C9";
+            pctx.beginPath(); pctx.arc(endX - 6, endY + r + 8, 3, 0, Math.PI * 2); pctx.arc(endX + 7, endY + r + 13, 2.5, 0, Math.PI * 2); pctx.fill();
+          } else if (entry.mood === "sad") {
+            pctx.fillStyle = "#C9DFEC"; pctx.strokeStyle = "#7BAAC8"; pctx.lineWidth = 1.5;
+            pctx.beginPath(); pctx.moveTo(endX, endY - r * 0.8); pctx.quadraticCurveTo(endX + r * 0.8, endY + r * 0.2, endX, endY + r * 0.8); pctx.quadraticCurveTo(endX - r * 0.8, endY + r * 0.2, endX, endY - r * 0.8); pctx.fill(); pctx.stroke();
+          } else {
+            pctx.fillStyle = MOODS[entry.mood]?.color || "#E8E6E1";
+            pctx.strokeStyle = MOODS[entry.mood]?.border || "#B5AFA4";
+            pctx.lineWidth = 1.5; pctx.beginPath(); pctx.arc(endX, endY, r * 0.68, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+          }
+        });
+
+        pctx.fillStyle = "#D69E7A"; pctx.strokeStyle = "#B57B56"; pctx.lineWidth = 2;
+        pctx.beginPath(); pctx.moveTo(baseX - 66, baseY); pctx.lineTo(baseX + 66, baseY); pctx.lineTo(baseX + 48, baseY + 62); pctx.lineTo(baseX - 48, baseY + 62); pctx.closePath(); pctx.fill(); pctx.stroke();
+        pctx.fillStyle = "#E0AC89"; pctx.fillRect(baseX - 74, baseY - 12, 148, 16); pctx.strokeRect(baseX - 74, baseY - 12, 148, 16);
+
+        pctx.fillStyle = "#57534E"; pctx.font = "13px sans-serif";
+        const lowDays = recent.filter((x) => x.mood === "sad" || x.mood === "anxious").length;
+        pctx.fillText(lowDays >= 2 ? "“允许阴雨落下来，每一株植物都在慢慢蓄力生长。”" : "“把每天的心情种进时间里，静待属于自己的花期。”", W / 2, H - 30);
+      }
+
+      document.getElementById("btnExportPlant").addEventListener("click", () => {
+        renderMoodPlant();
+        const link = document.createElement("a");
+        link.download = `moodnote-plant-poster-${todayStr}.png`;
+        link.href = document.getElementById("moodPlantCanvas").toDataURL("image/png");
+        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        showToast("已导出本周情绪生态盆栽海报 PNG");
+      });
+
+      function drawNativeTrend(last7) {
+        const c = document.getElementById("nativeTrendCanvas");
+        const ctx = c.getContext("2d");
+        const W = c.width, H = c.height;
+        ctx.clearRect(0, 0, W, H);
+        const padL = 32, padR = 20, padT = 20, padB = 30;
+        const chartW = W - padL - padR, chartH = H - padT - padB;
+
+        // 网格线 1-5
+        ctx.strokeStyle = "#EAE4DB"; ctx.lineWidth = 1;
+        ctx.fillStyle = "#7C776F"; ctx.font = "11px sans-serif"; ctx.textAlign = "right";
+        for (let v = 1; v <= 5; v++) {
+          const y = padT + chartH - ((v - 1) / 4) * chartH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(String(v), padL - 8, y + 4);
+        }
+        if (!last7.length) return;
+
+        const pts = last7.map((item, i) => {
+          const x = last7.length === 1 ? padL + chartW / 2 : padL + (i / (last7.length - 1)) * chartW;
+          const score = MOODS[item.mood]?.score || 3;
+          const yScore = padT + chartH - ((score - 1) / 4) * chartH;
+          const yInt = padT + chartH - (((item.intensity || 3) - 1) / 4) * chartH;
+          return { x, yScore, yInt, label: item.date.slice(5), mood: item.mood };
+        });
+
+        // 强度虚线
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "#AC9CD6"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.yInt) : ctx.lineTo(p.x, p.yInt));
+        ctx.stroke();
+        ctx.restore();
+
+        // 情绪实线
+        ctx.strokeStyle = "#6BB085"; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.yScore) : ctx.lineTo(p.x, p.yScore));
+        ctx.stroke();
+
+        // 数据点与日期
+        ctx.textAlign = "center"; ctx.font = "11px sans-serif";
+        pts.forEach((p) => {
+          ctx.fillStyle = MOODS[p.mood]?.border || "#6BB085";
+          ctx.beginPath(); ctx.arc(p.x, p.yScore, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#7C776F";
+          ctx.fillText(p.label, p.x, H - 8);
+        });
+      }
+
+      function drawNativeDist(sorted) {
+        const c = document.getElementById("nativeDistCanvas");
+        const ctx = c.getContext("2d");
+        const W = c.width, H = c.height;
+        ctx.clearRect(0, 0, W, H);
+        const counts = {};
+        Object.keys(MOODS).forEach((k) => counts[k] = 0);
+        sorted.forEach((x) => { if (counts[x.mood] !== undefined) counts[x.mood]++; });
+        const active = Object.keys(MOODS).filter((k) => counts[k] > 0);
+        const total = sorted.length || 1;
+
+        let startAng = -Math.PI / 2;
+        const cx = 100, cy = H / 2, r = 64;
+        active.forEach((k) => {
+          const slice = (counts[k] / total) * Math.PI * 2;
+          ctx.fillStyle = MOODS[k].color;
+          ctx.strokeStyle = MOODS[k].border;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, startAng, startAng + slice); ctx.closePath(); ctx.fill(); ctx.stroke();
+          startAng += slice;
+        });
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+
+        // 右侧图例
+        ctx.textAlign = "left"; ctx.font = "12px sans-serif";
+        active.forEach((k, idx) => {
+          const y = 28 + idx * 24;
+          ctx.fillStyle = MOODS[k].color;
+          ctx.fillRect(200, y - 10, 14, 14);
+          ctx.strokeStyle = MOODS[k].border;
+          ctx.strokeRect(200, y - 10, 14, 14);
+          ctx.fillStyle = "#2F2D2A";
+          ctx.fillText(`${MOODS[k].emoji} ${MOODS[k].label}：${counts[k]} 天 (${Math.round((counts[k] / total) * 100)}%)`, 222, y + 1);
+        });
+      }
+
+      function renderStats() {
+        renderMoodPlant();
+        const sorted = [...state.entries].sort((a, b) => a.date.localeCompare(b.date));
+        const total = sorted.length;
+        const avg = total ? (sorted.reduce((s, x) => s + (MOODS[x.mood]?.score || 3), 0) / total).toFixed(1) : "0.0";
+        const lowDays = sorted.filter((x) => x.mood === "sad" || x.mood === "anxious").length;
+
+        document.getElementById("statsSummaryGrid").innerHTML = `
+          <div class="stat-tile"><div class="val">${total}</div><div class="lbl">累计记录天</div></div>
+          <div class="stat-tile"><div class="val">${avg}</div><div class="lbl">平均情绪分</div></div>
+          <div class="stat-tile"><div class="val">${lowDays}</div><div class="lbl">低落/焦虑天</div></div>
+        `;
+
+        drawNativeTrend(sorted.slice(-7));
+        drawNativeDist(sorted);
+
+        const tagCounts = {};
+        sorted.filter((x) => x.mood === "anxious" || x.mood === "sad").forEach((x) => {
+          (x.tags || []).forEach((t) => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+        });
+        const topLowTag = Object.entries(tagCounts).sort((a, b) => b[1] - a[1])[0];
+        document.getElementById("monthlyReportCard").innerHTML = `
+          <div class="card-title" style="margin-bottom:6px;">📋 个人情绪月报洞察</div>
+          <p style="font-size:13px; line-height:1.6;">
+            本阶段共记录 <strong>${total}</strong> 天，情绪均分为 <strong>${avg} / 5.0</strong>。
+            ${topLowTag ? `在情绪偏低或焦虑的日子里，「<strong>${esc(topLowTag[0])}</strong>」标签出现最多（${topLowTag[1]} 次），建议优先关注该领域的压力调节。` : "近期整体情绪平稳，继续保持自我觉察。"}
+          </p>
+        `;
+      }
+
+      // 咨询中心
+      document.getElementById("consultSubTabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".seg-btn");
+        if (!btn) return;
+        const sub = btn.dataset.sub;
+        document.querySelectorAll("#consultSubTabs .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        ["screener", "toolbox", "counselor"].forEach((s) => {
+          document.getElementById(`consult-${s}`).style.display = s === sub ? "flex" : "none";
+        });
+      });
+
+      const QUIZ_ITEMS = [
+        "1. 做事时提不起劲或没有兴趣",
+        "2. 感到心情低落、沮丧或绝望",
+        "3. 感到紧张、焦虑或心神不宁",
+        "4. 入睡困难、睡不安稳或睡眠过多",
+        "5. 感到疲倦或没有精力"
+      ];
+      const QUIZ_OPTS = ["没有(0)", "几天(1)", "一半以上(2)", "几乎每天(3)"];
+
+      function renderQuiz() {
+        document.getElementById("quizContainer").innerHTML = QUIZ_ITEMS.map((q, qi) => `
+          <div class="quiz-q" data-qi="${qi}">
+            <p>${q}</p>
+            <div class="quiz-opts">
+              ${QUIZ_OPTS.map((opt, oi) => `<button type="button" class="quiz-opt ${quizScores[qi] === oi ? "active" : ""}" data-oi="${oi}">${opt}</button>`).join("")}
+            </div>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("quizContainer").addEventListener("click", (e) => {
+        const btn = e.target.closest(".quiz-opt");
+        if (!btn) return;
+        quizScores[Number(e.target.closest(".quiz-q").dataset.qi)] = Number(btn.dataset.oi);
+        renderQuiz();
+      });
+
+      document.getElementById("btnEvalQuiz").addEventListener("click", () => {
+        const sum = quizScores.reduce((a, b) => a + b, 0);
+        const box = document.getElementById("quizResultBox");
+        if (sum <= 4) {
+          box.innerHTML = `<div class="risk-box risk-low"><strong>低风险（参考分：${sum}/15）</strong><br/>近期情绪整体尚可，建议保持规律作息。（非医疗诊断）</div>`;
+        } else if (sum <= 9) {
+          box.innerHTML = `<div class="risk-box risk-mid"><strong>中风险（参考分：${sum}/15）</strong><br/>存在一定情绪或睡眠压力，建议预约心理咨询师聊聊。<br/><button type="button" class="btn-soft" id="btnJumpCounselor" style="margin-top:8px;">前往预约咨询师 →</button></div>`;
+          document.getElementById("btnJumpCounselor").addEventListener("click", () => {
+            document.querySelector('#consultSubTabs .seg-btn[data-sub="counselor"]').click();
+          });
+        } else {
+          box.innerHTML = `<div class="risk-box risk-high"><strong>高风险预警（参考分：${sum}/15）</strong><br/>请不要独自承受，建议立即拨打 24 小时心理援助热线 <strong>12356</strong>。<br/><button type="button" class="btn-sos" id="btnHighSos" style="margin-top:8px;">查看紧急求助热线</button></div>`;
+          document.getElementById("btnHighSos").addEventListener("click", () => document.getElementById("sosModal").classList.add("open"));
+        }
+      });
+
+      let aiHistory = [];
+      let usedReplyIdx = new Set();
+
+      document.getElementById("btnToggleLlmCfg").addEventListener("click", () => {
+        const panel = document.getElementById("llmCfgPanel");
+        panel.style.display = panel.style.display === "none" ? "block" : "none";
+      });
+
+      function loadLlmCfg() {
+        const cfg = state.llmCfg || { baseUrl: "", apiKey: "", model: "deepseek-chat" };
+        document.getElementById("llmBaseUrl").value = cfg.baseUrl || "";
+        document.getElementById("llmApiKey").value = cfg.apiKey || "";
+        document.getElementById("llmModel").value = cfg.model || "deepseek-chat";
+        document.getElementById("aiModeLabel").textContent = cfg.apiKey
+          ? `已接入真实模型：${cfg.model || "自定义"}`
+          : "智能多轮陪伴模式（支持接入真实大模型）";
+      }
+
+      document.getElementById("btnSaveLlmCfg").addEventListener("click", () => {
+        state.llmCfg = {
+          baseUrl: document.getElementById("llmBaseUrl").value.trim().replace(/\/$/, ""),
+          apiKey: document.getElementById("llmApiKey").value.trim(),
+          model: document.getElementById("llmModel").value.trim() || "deepseek-chat"
+        };
+        saveState();
+        loadLlmCfg();
+        document.getElementById("llmCfgPanel").style.display = "none";
+        showToast(state.llmCfg.apiKey ? "已开启真实大模型对话" : "已切换为内置多轮陪伴引擎");
+      });
+
+      function generateSmartReply(userText) {
+        const latest = [...state.entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+        const latestMood = latest ? (MOODS[latest.mood]?.label || "平静") : "平静";
+        const turnCount = aiHistory.filter((m) => m.role === "user").length;
+
+        const rules = [
+          {
+            keys: ["睡", "失眠", "熬夜", "困", "凌晨"],
+            replies: [
+              "越想逼自己睡着，大脑反而越清醒 🌧️。今晚可以先把脑子里没做完的事写进「私密心事本」清空大脑，再去「疗愈音乐」打开 432Hz 助眠音和 20 分钟定时，不强迫自己立刻睡着，先让身体躺平休息。",
+              "连续熬夜真的很消耗精力。你刚才提到睡不好，是脑子里在反复想白天的事，还是因为赶任务打乱了作息？"
+            ]
+          },
+          {
+            keys: ["论文", "作业", "ddl", "期末", "考试", "挂科", "学习", "导师", "答辩"],
+            replies: [
+              `注意到你最近日记里也常提到学业压力（最近一次心情是「${latestMood}」）。面对大任务容易卡住时，别盯着“全部写完”，试着只定一个 15 分钟的小目标（比如只列 3 行提纲），动起来焦虑就会降一半。`,
+              "被退稿或者担心考不好时，很容易把“这件事没做好”滑坡成“我不行” 🌿。把任务拆小一点，你现在手头最卡壳的那一小步是什么？我们可以一起理理。"
+            ]
+          },
+          {
+            keys: ["内耗", "焦虑", "烦", "慌", "紧张", "压力"],
+            replies: [
+              "陷入内耗时，往往是心里同时有好几个声音在互相拉扯 ☁️。试着问自己一句：‘这件事 3 天后、1 个月后还重要吗？’把注意力拉回此刻你能控制的一件小事上。",
+              "焦虑其实是在提醒你‘我很在意这件事’，它并不是你的敌人。愿意跟我说说，此刻最让你心里发紧的是哪一个具体画面吗？"
+            ]
+          },
+          {
+            keys: ["室友", "朋友", "社交", "孤独", "人际", "吵架", "社恐", "合不来"],
+            replies: [
+              "在宿舍或人际里受了委屈还要维持表面礼貌，真的挺累的 🫂。你不需要讨好所有人，给自己留一点独处的边界是完全合理的。",
+              "人际磨合中出现摩擦很常见，尤其是集体生活。如果不想直接冲突，可以先去「疗愈音乐」戴上耳机隔绝一会儿外界噪音，等情绪稳下来再决定怎么沟通。"
+            ]
+          },
+          {
+            keys: ["分手", "喜欢", "恋爱", "暗恋", "难过", "哭", "委屈", "想家"],
+            replies: [
+              "听到你这么说我也很心疼你 🌊。难过或者想家的时候不用硬撑着装坚强，允许自己好好哭一场、或者吃一顿热乎的饭，你的感受是被认真接住的。",
+              "亲密关系或思念带来的落差感，确实需要时间去消化。现在身边有能说说话的人吗？如果暂时不想被打扰，我一直在这里安静听你说。"
+            ]
+          },
+          {
+            keys: ["考研", "实习", "工作", "就业", "迷茫", "未来", "简历"],
+            replies: [
+              "站在考研和求职的岔路口感到迷茫再正常不过了 🌱。别被周围人的进度条带偏节奏，每个人都有自己的时区。今天哪怕只改好了一段简历或背完一组单词，也是实打实的推进。",
+              "对未来的不确定感最容易让人深夜怀疑自己。如果把大目标暂放一边，明天你最想优先完成哪一件具体的小行动？"
+            ]
+          },
+          {
+            keys: ["开心", "通过", "棒", "顺利", "好消息", "放松"],
+            replies: [
+              "太为你开心啦！☀️ 记得把这份好心情存进今天的备忘录里，让「本周情绪盆栽」也跟着开出一朵大太阳花，好好犒劳一下自己吧！",
+              "听到这样的好消息真让人振奋！你之前的努力都在慢慢发芽，把这份能量记录下来，以后低落时翻出来看一定特别治愈。"
+            ]
+          }
+        ];
+
+        for (let ri = 0; ri < rules.length; ri++) {
+          if (rules[ri].keys.some((k) => userText.includes(k))) {
+            for (let j = 0; j < rules[ri].replies.length; j++) {
+              const tag = `${ri}_${j}`;
+              if (!usedReplyIdx.has(tag)) {
+                usedReplyIdx.add(tag);
+                return rules[ri].replies[j];
+              }
+            }
+            return rules[ri].replies[turnCount % rules[ri].replies.length];
+          }
+        }
+
+        const generalReplies = [
+          `我听见你说的了 🌿。结合你最近「${latestMood}」的记录来看，这段时间你其实一直在默默扛着不少事。如果用 1 到 10 分形容现在的疲惫度，你会打几分？`,
+          "谢谢你愿意把这些真实想法告诉我。很多时候把情绪说出来、写成文字，就已经完成了一半的自我疏导。要不要继续聊聊，最让你介意的是哪个部分？",
+          "嗯嗯，我一直在听 ☁️。你现在不需要立刻想出完美的解决办法，先允许自己喘口气。如果想换换脑子，也可以点开「疗愈音乐」听会儿古筝或雨声。",
+          "你能这样坦诚地面对自己的感受，其实已经很有勇气了。接下来这半小时，有什么能让你稍微舒服一点点的小事吗（比如喝杯热水、去操场散步）？"
+        ];
+        return generalReplies[turnCount % generalReplies.length];
+      }
+
+      async function appendAiChat(userText) {
+        const box = document.getElementById("aiChatBox");
+        box.innerHTML += `<div class="msg user">${esc(userText)}</div>`;
+        box.scrollTop = box.scrollHeight;
+
+        const crisisWords = ["自杀", "轻生", "不想活", "结束生命", "割腕", "跳楼", "自残"];
+        if (crisisWords.some((w) => userText.includes(w))) {
+          setTimeout(() => {
+            box.innerHTML += `<div class="msg ai" style="background:var(--danger-bg); color:var(--danger-text); border-color:#F5C6C2;"><strong>🆘 检测到高风险表达</strong><br/>你很重要，请不要独自承受！请立即拨打 24 小时全国心理援助热线 <strong>12356</strong>，或点击右上角「紧急求助」。</div>`;
+            box.scrollTop = box.scrollHeight;
+          }, 150);
+          return;
+        }
+
+        aiHistory.push({ role: "user", content: userText });
+        const typingId = "ai_typing_" + Date.now();
+        box.innerHTML += `<div class="msg ai" id="${typingId}">正在认真倾听并思考…</div>`;
+        box.scrollTop = box.scrollHeight;
+
+        const cfg = state.llmCfg || {};
+        let replyText = "";
+
+        if (cfg.apiKey && cfg.baseUrl) {
+          try {
+            const latest = [...state.entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+            const sysPrompt = `你是「心语 MoodNote」的大学生情绪陪伴助手。用户最近一次日记状态为：${latest ? (MOODS[latest.mood]?.label + "，内容：" + (latest.note || "无")) : "暂无"}。请用温和、共情、口语化的中文进行多轮倾听与轻量疏导（每次 80-150 字），严禁给出医疗诊断。`;
+            const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+              body: JSON.stringify({
+                model: cfg.model || "deepseek-chat",
+                messages: [{ role: "system", content: sysPrompt }, ...aiHistory.slice(-8)],
+                temperature: 0.75
+              })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              replyText = data.choices?.[0]?.message?.content?.trim() || "";
+            }
+          } catch (err) {
+            replyText = "";
+          }
+        }
+
+        if (!replyText) {
+          await new Promise((r) => setTimeout(r, 380));
+          replyText = generateSmartReply(userText);
+        }
+
+        aiHistory.push({ role: "assistant", content: replyText });
+        const typingEl = document.getElementById(typingId);
+        if (typingEl) typingEl.innerHTML = esc(replyText).replace(/\n/g, "<br/>");
+        box.scrollTop = box.scrollHeight;
+      }
+
+      document.getElementById("btnSendAi").addEventListener("click", () => {
+        const inp = document.getElementById("aiChatInput");
+        const val = inp.value.trim();
+        if (!val) return showToast("请输入想倾诉的内容");
+        inp.value = "";
+        appendAiChat(val);
+      });
+      document.querySelectorAll(".quick-ai").forEach((btn) => btn.addEventListener("click", () => appendAiChat(btn.dataset.q)));
+      document.getElementById("btnAiDailySummary").addEventListener("click", () => {
+        const box = document.getElementById("aiChatBox");
+        const latest = [...state.entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+        const m = latest ? (MOODS[latest.mood] || MOODS.calm) : MOODS.calm;
+        const notePreview = latest && latest.note ? latest.note : "暂无文字记录";
+        box.innerHTML += `<div class="msg user">帮我生成今日心情小结</div>`;
+        box.innerHTML += `<div class="msg ai"><strong>📋 今日心情小结（${latest ? latest.date : todayStr}）</strong><br/>• 情绪状态：${m.emoji} ${m.label}（强度 ${latest ? latest.intensity : 3}/5）<br/>• 记录内容：${esc(notePreview)}<br/>• 明日小建议：睡前把手机放在够不着的地方，定个 20 分钟白噪音好好休息。</div>`;
+        box.scrollTop = box.scrollHeight;
+      });
+
+      // 疗愈解压音乐（6 种内置合成纯音乐）+ 白噪音 + 本地导入
+      let audioCtx = null, noiseNode = null, noiseGainNode = null, melodyTimer = null;
+      let masterVol = 0.11;
+
+      async function ensureAudioCtx() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = audioCtx || new Ctx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        return audioCtx;
+      }
+
+      async function playSoftTone(freq, dur = 1.4, type = "sine", volRatio = 1.0) {
+        try {
+          const ctx = await ensureAudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          const peak = Math.max(0.005, masterVol * volRatio);
+          gain.gain.setValueAtTime(0.0005, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0005, ctx.currentTime + dur);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(); osc.stop(ctx.currentTime + dur + 0.05);
+        } catch (e) {}
+      }
+
+      let fireCrackleTimer = null;
+      let sleepTimerInterval = null;
+      let sleepRemainingSec = 0;
+
+      function clearSleepTimer() {
+        if (sleepTimerInterval) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; }
+        sleepRemainingSec = 0;
+        const readout = document.getElementById("sleepTimerReadout");
+        if (readout) readout.textContent = "未开启";
+        document.querySelectorAll("#sleepTimerChips .chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.min === "0");
+        });
+      }
+
+      function setSleepTimer(minutes) {
+        if (sleepTimerInterval) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; }
+        document.querySelectorAll("#sleepTimerChips .chip").forEach((c) => {
+          c.classList.toggle("active", Number(c.dataset.min) === minutes);
+        });
+        if (!minutes) {
+          sleepRemainingSec = 0;
+          document.getElementById("sleepTimerReadout").textContent = "未开启";
+          return;
+        }
+        sleepRemainingSec = minutes * 60;
+        const updateReadout = () => {
+          const m = String(Math.floor(sleepRemainingSec / 60)).padStart(2, "0");
+          const sec = String(sleepRemainingSec % 60).padStart(2, "0");
+          document.getElementById("sleepTimerReadout").textContent = `剩余 ${m}:${sec} 关闭`;
+        };
+        updateReadout();
+        sleepTimerInterval = setInterval(() => {
+          sleepRemainingSec--;
+          if (sleepRemainingSec <= 0) {
+            stopAllAudio();
+            clearSleepTimer();
+            showToast("定时已到，已自动关闭助眠音频 🌙");
+          } else {
+            updateReadout();
+          }
+        }, 1000);
+        showToast(`已设置 ${minutes} 分钟后自动关闭声音`);
+      }
+
+      document.getElementById("btnSetCustomSleep").addEventListener("click", () => {
+        const val = parseInt(document.getElementById("customSleepMin").value, 10);
+        if (!val || val < 1 || val > 240) {
+          return showToast("请输入 1 到 240 之间的分钟数");
+        }
+        setSleepTimer(val);
+        document.getElementById("customSleepMin").value = "";
+      });
+
+      document.getElementById("sleepTimerChips").addEventListener("click", (e) => {
+        const chip = e.target.closest(".chip[data-min]");
+        if (chip) setSleepTimer(Number(chip.dataset.min));
+      });
+
+      function stopAllAudio() {
+        if (noiseNode) { try { noiseNode.stop(); noiseNode.disconnect(); } catch (e) {} noiseNode = null; noiseGainNode = null; }
+        if (fireCrackleTimer) { clearInterval(fireCrackleTimer); fireCrackleTimer = null; }
+        if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; }
+        const player = document.getElementById("localAudioPlayer");
+        if (player && !player.paused) player.pause();
+        document.getElementById("noiseStatus").textContent = "已停止播放";
+      }
+
+      async function playFireCrackle(ctx) {
+        try {
+          const dur = 0.015 + Math.random() * 0.025;
+          const bSize = Math.floor(ctx.sampleRate * dur);
+          const buf = ctx.createBuffer(1, bSize, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < bSize; i++) {
+            const env = Math.pow(1 - i / bSize, 2.5);
+            ch[i] = (Math.random() * 2 - 1) * env;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = 1400 + Math.random() * 2200;
+          bp.Q.value = 2.2;
+          const g = ctx.createGain();
+          g.gain.value = masterVol * (0.7 + Math.random() * 1.1);
+          src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+          src.start();
+        } catch (e) {}
+      }
+
+      async function startNoise(mode) {
+        try {
+          if (noiseNode) { noiseNode.stop(); noiseNode.disconnect(); noiseNode = null; }
+          if (fireCrackleTimer) { clearInterval(fireCrackleTimer); fireCrackleTimer = null; }
+          const ctx = await ensureAudioCtx();
+          const bufSize = 2 * ctx.sampleRate;
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const out = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < bufSize; i++) {
+            const w = Math.random() * 2 - 1;
+            const k = mode === "wave" ? 0.012 : mode === "fire" ? 0.005 : 0.025;
+            out[i] = (last + k * w) / (1 + k);
+            last = out[i];
+            out[i] *= mode === "wave" ? 2.6 : mode === "fire" ? 3.2 : 2.0;
+          }
+          noiseNode = ctx.createBufferSource();
+          noiseNode.buffer = buf; noiseNode.loop = true;
+
+          noiseGainNode = ctx.createGain();
+          noiseGainNode.gain.value = mode === "fire" ? masterVol * 0.65 : masterVol;
+
+          if (mode === "fire") {
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 180; // 去掉高频沙沙雨声，只保留低沉木柴暖音
+            noiseNode.connect(lp); lp.connect(noiseGainNode);
+            fireCrackleTimer = setInterval(() => {
+              if (Math.random() < 0.55) playFireCrackle(ctx);
+            }, 180);
+          } else {
+            noiseNode.connect(noiseGainNode);
+          }
+          noiseGainNode.connect(ctx.destination);
+          noiseNode.start();
+
+          const label = mode === "wave" ? "海浪潮汐" : mode === "fire" ? "篝火暖炉" : "轻柔雨声";
+          document.getElementById("noiseStatus").textContent = `正在播放：${label}`;
+          showToast(`开始播放：${label}`);
+        } catch (err) {
+          showToast("当前设备限制网页音频播放");
+        }
+      }
+
+      const MELODY_PRESETS = {
+        piano: {
+          title: "五声音阶钢琴",
+          notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
+          seq: [0, 2, 3, 5, 4, 3, 2, 1],
+          interval: 850, dur: 1.7, wave: "sine", vol: 0.9
+        },
+        guzheng: {
+          title: "古筝流水泛音",
+          notes: [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99],
+          seq: [0, 1, 2, 4, 5, 4, 3, 2, 1, 3, 5, 7],
+          interval: 520, dur: 2.1, wave: "triangle", vol: 0.75
+        },
+        musicbox: {
+          title: "森林八音盒",
+          notes: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
+          seq: [0, 2, 4, 3, 2, 1, 0, 3, 5, 4],
+          interval: 680, dur: 1.5, wave: "sine", vol: 0.65
+        },
+        bell: {
+          title: "空灵风铃颂钵",
+          notes: [392.0, 523.25, 659.25, 783.99, 880.0],
+          seq: [0, 2, 1, 4, 3],
+          interval: 1500, dur: 2.8, wave: "triangle", vol: 0.7
+        },
+        cello: {
+          title: "深夜暖音和弦",
+          notes: [130.81, 164.81, 196.0, 220.0, 146.83, 174.61],
+          seq: [0, 1, 2, 3, 4, 5],
+          interval: 1800, dur: 2.6, wave: "sine", vol: 1.15
+        },
+        star: {
+          title: "星夜冥想脉冲",
+          notes: [220.0, 261.63, 329.63, 392.0, 493.88],
+          seq: [0, 2, 4, 3, 1],
+          interval: 1400, dur: 2.5, wave: "sine", vol: 0.85
+        }
+      };
+
+      MELODY_PRESETS.rhodes = {
+        title: "雨夜爵士电钢",
+        notes: [261.63, 329.63, 392.0, 493.88, 220.0, 293.66, 349.23, 440.0],
+        seq: [0, 1, 2, 3, 4, 5, 6, 7],
+        interval: 1100, dur: 2.3, wave: "triangle", vol: 0.72
+      };
+      MELODY_PRESETS.flute = {
+        title: "竹林清笛悠扬",
+        notes: [523.25, 587.33, 659.25, 783.99, 880.0],
+        seq: [2, 3, 4, 3, 2, 0, 1, 2],
+        interval: 950, dur: 2.0, wave: "sine", vol: 0.78
+      };
+      MELODY_PRESETS.harp = {
+        title: "晨曦竖琴琶音",
+        notes: [261.63, 329.63, 392.0, 523.25, 659.25, 783.99],
+        seq: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+        interval: 420, dur: 1.9, wave: "triangle", vol: 0.68
+      };
+      MELODY_PRESETS.p432 = {
+        title: "432Hz 深度助眠",
+        notes: [216.0, 272.14, 324.0, 432.0],
+        seq: [0, 1, 2, 3, 2, 1],
+        interval: 2200, dur: 3.4, wave: "sine", vol: 0.95
+      };
+
+      function startHealingMelody(key) {
+        if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; }
+        const cfg = MELODY_PRESETS[key];
+        let step = 0;
+        const playStep = () => {
+          const freq = cfg.notes[cfg.seq[step % cfg.seq.length] % cfg.notes.length];
+          playSoftTone(freq, cfg.dur, cfg.wave, cfg.vol);
+          if (key === "cello" || key === "star") {
+            playSoftTone(freq * 1.5, cfg.dur, "sine", cfg.vol * 0.45);
+          }
+          step++;
+        };
+        playStep();
+        melodyTimer = setInterval(playStep, cfg.interval);
+        document.getElementById("noiseStatus").textContent = `正在演奏：${cfg.title}（可叠加雨声/海浪）`;
+        showToast(`开始播放：${cfg.title}`);
+      }
+
+      document.getElementById("btnPlayPiano").addEventListener("click", () => startHealingMelody("piano"));
+      document.getElementById("btnPlayGuzheng").addEventListener("click", () => startHealingMelody("guzheng"));
+      document.getElementById("btnPlayMusicBox").addEventListener("click", () => startHealingMelody("musicbox"));
+      document.getElementById("btnPlayBell").addEventListener("click", () => startHealingMelody("bell"));
+      document.getElementById("btnPlayCello").addEventListener("click", () => startHealingMelody("cello"));
+      document.getElementById("btnPlayStar").addEventListener("click", () => startHealingMelody("star"));
+      document.getElementById("btnPlayRhodes").addEventListener("click", () => startHealingMelody("rhodes"));
+      document.getElementById("btnPlayFlute").addEventListener("click", () => startHealingMelody("flute"));
+      document.getElementById("btnPlayHarp").addEventListener("click", () => startHealingMelody("harp"));
+      document.getElementById("btnPlay432").addEventListener("click", () => startHealingMelody("p432"));
+      document.getElementById("btnNoiseFire").addEventListener("click", () => startNoise("fire"));
+      document.getElementById("btnNoiseRain").addEventListener("click", () => startNoise("rain"));
+      document.getElementById("btnNoiseWave").addEventListener("click", () => startNoise("wave"));
+      document.getElementById("btnNoiseStop").addEventListener("click", () => { stopAllAudio(); showToast("已停止全部音频"); });
+
+      document.getElementById("rngMusicVol").addEventListener("input", (e) => {
+        masterVol = Number(e.target.value);
+        if (noiseGainNode) noiseGainNode.gain.value = masterVol;
+        const lp = document.getElementById("localAudioPlayer");
+        if (lp) lp.volume = Math.min(1, masterVol * 4);
+      });
+
+      let localTracks = [];
+      const localAudioInput = document.getElementById("localAudioInput");
+      const localAudioPlayer = document.getElementById("localAudioPlayer");
+      localAudioInput.addEventListener("change", (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        files.forEach((f) => { localTracks.push({ name: f.name, url: URL.createObjectURL(f) }); });
+        renderLocalTracks(localTracks.length - files.length);
+        localAudioInput.value = "";
+      });
+
+      function renderLocalTracks(autoPlayIdx = -1) {
+        const box = document.getElementById("localTrackList");
+        box.innerHTML = localTracks.map((t, i) => `
+          <div class="track-item ${i === autoPlayIdx ? "active" : ""}" data-tidx="${i}">
+            <span>🎵 ${esc(t.name)}</span>
+            <span class="muted">点击播放</span>
+          </div>
+        `).join("");
+        if (autoPlayIdx >= 0 && localTracks[autoPlayIdx]) {
+          localAudioPlayer.src = localTracks[autoPlayIdx].url;
+          localAudioPlayer.style.display = "block";
+          localAudioPlayer.play().catch(() => {});
+          document.getElementById("noiseStatus").textContent = `正在播放本地音乐：${localTracks[autoPlayIdx].name}`;
+        }
+      }
+      document.getElementById("localTrackList").addEventListener("click", (e) => {
+        const item = e.target.closest("[data-tidx]");
+        if (item) renderLocalTracks(Number(item.dataset.tidx));
+      });
+
+      // 个人资料与相册头像编辑逻辑
+      function renderProfile() {
+        const prof = state.profile || { avatar: "🎓", avatarImg: "", nickname: "林同学", grade: "大二", school: "", bio: "" };
+        const avBox = document.getElementById("profileAvatarPreview");
+        if (prof.avatarImg) {
+          avBox.innerHTML = `<img src="${prof.avatarImg}" alt="头像" style="width:100%; height:100%; object-fit:cover;" />`;
+        } else {
+          avBox.textContent = prof.avatar || "🎓";
+        }
+        document.getElementById("profileNamePreview").textContent = `${prof.nickname || "同学"}（${prof.grade || "大学生"}）`;
+        document.getElementById("profileSchoolPreview").textContent = prof.school || "未填写学校/专业";
+        document.getElementById("profNickname").value = prof.nickname || "";
+        document.getElementById("profGrade").value = prof.grade || "大二";
+        document.getElementById("profSchool").value = prof.school || "";
+        document.getElementById("profBio").value = prof.bio || "";
+        document.querySelectorAll("#avatarPicker .chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.av === (prof.avatar || "🎓"));
+        });
+      }
+
+      document.getElementById("avatarPicker").addEventListener("click", (e) => {
+        const chip = e.target.closest(".chip[data-av]");
+        if (!chip) return;
+        state.profile = state.profile || {};
+        state.profile.avatar = chip.dataset.av;
+        state.profile.avatarImg = "";
+        document.querySelectorAll("#avatarPicker .chip").forEach((c) => c.classList.toggle("active", c === chip));
+        document.getElementById("profileAvatarPreview").textContent = chip.dataset.av;
+        saveState();
+      });
+
+
+      const avatarFileInput = document.getElementById("avatarFileInput");
+      const cropModal = document.getElementById("cropModal");
+      const cropCanvas = document.getElementById("cropCanvas");
+      const cropCtx = cropCanvas.getContext("2d");
+      const rngCropZoom = document.getElementById("rngCropZoom");
+      let cropImg = null, cropZoom = 1, cropX = 0, cropY = 0, cropDragging = false, cropStart = { x: 0, y: 0 };
+
+      function drawCropPreview() {
+        if (!cropImg) return;
+        const S = 240;
+        cropCtx.fillStyle = "#1E1D1B";
+        cropCtx.fillRect(0, 0, S, S);
+        const baseScale = Math.max(S / cropImg.width, S / cropImg.height);
+        const w = cropImg.width * baseScale * cropZoom;
+        const h = cropImg.height * baseScale * cropZoom;
+        const maxX = Math.max(0, (w - S) / 2);
+        const maxY = Math.max(0, (h - S) / 2);
+        cropX = Math.max(-maxX, Math.min(maxX, cropX));
+        cropY = Math.max(-maxY, Math.min(maxY, cropY));
+        cropCtx.drawImage(cropImg, (S - w) / 2 + cropX, (S - h) / 2 + cropY, w, h);
+      }
+
+      document.getElementById("cropStage").addEventListener("pointerdown", (e) => {
+        cropDragging = true;
+        cropStart = { x: e.clientX - cropX, y: e.clientY - cropY };
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!cropDragging) return;
+        cropX = e.clientX - cropStart.x;
+        cropY = e.clientY - cropStart.y;
+        drawCropPreview();
+      });
+      window.addEventListener("pointerup", () => { cropDragging = false; });
+
+      rngCropZoom.addEventListener("input", (e) => {
+        cropZoom = Number(e.target.value);
+        drawCropPreview();
+      });
+
+      document.getElementById("btnCancelCrop").addEventListener("click", () => {
+        cropModal.classList.remove("open");
+      });
+
+      document.getElementById("btnConfirmCrop").addEventListener("click", () => {
+        const out = document.createElement("canvas");
+        out.width = 160; out.height = 160;
+        out.getContext("2d").drawImage(cropCanvas, 0, 0, 160, 160);
+        state.profile = state.profile || {};
+        state.profile.avatarImg = out.toDataURL("image/jpeg", 0.85);
+        saveState();
+        renderProfile();
+      loadLlmCfg();
+        cropModal.classList.remove("open");
+        showToast("头像裁剪并更新成功");
+      });
+
+      avatarFileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            cropImg = img;
+            cropZoom = 1; cropX = 0; cropY = 0;
+            rngCropZoom.value = "1";
+            drawCropPreview();
+            cropModal.classList.add("open");
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        avatarFileInput.value = "";
+      });
+
+      document.getElementById("btnSaveProfile").addEventListener("click", () => {
+        state.profile = {
+          avatar: (state.profile && state.profile.avatar) || "🎓",
+          avatarImg: (state.profile && state.profile.avatarImg) || "",
+          nickname: document.getElementById("profNickname").value.trim() || "同学",
+          grade: document.getElementById("profGrade").value,
+          school: document.getElementById("profSchool").value.trim(),
+          bio: document.getElementById("profBio").value.trim()
+        };
+        saveState();
+        renderProfile();
+        showToast("个人资料已保存");
+      });
+
+      // 咨询师列表与预约取消
+      const COUNSELORS = [
+        { name: "陈静 · 国家二级心理咨询师", cert: "资质编号已核验", focus: "学业焦虑 · 拖延与自我怀疑", fee: "学生公益 0元 / 常规 ¥150" },
+        { name: "周明远 · 高校专职心理教师", cert: "中国心理学会注册系统", focus: "人际困扰 · 宿舍关系 · 情绪调节", fee: "校内免费 / 校外 ¥180" }
+      ];
+
+      document.getElementById("btnToggleAddCounselor").addEventListener("click", () => {
+        const form = document.getElementById("addCounselorForm");
+        form.style.display = form.style.display === "none" ? "block" : "none";
+      });
+
+      document.getElementById("btnSaveCounselor").addEventListener("click", () => {
+        const name = document.getElementById("newCName").value.trim();
+        if (!name) return showToast("请输入心理室或老师名称");
+        const focus = document.getElementById("newCFocus").value.trim() || "学业与情绪支持";
+        const fee = document.getElementById("newCFee").value.trim() || "校内公益免费";
+        state.customCounselors = state.customCounselors || [];
+        state.customCounselors.unshift({ id: "cc_" + Date.now(), name, cert: "本校/自添", focus, fee, custom: true });
+        saveState();
+        document.getElementById("newCName").value = "";
+        document.getElementById("newCFocus").value = "";
+        document.getElementById("newCFee").value = "";
+        document.getElementById("addCounselorForm").style.display = "none";
+        renderCounselors();
+        showToast("已添加到咨询师列表");
+      });
+
+      function renderCounselors() {
+        const allCounselors = [...(state.customCounselors || []), ...COUNSELORS];
+        document.getElementById("counselorList").innerHTML = allCounselors.map((c) => `
+          <div style="padding:12px; background:var(--bg-subtle); border-radius:12px; border:1px solid var(--border-soft); display:flex; flex-direction:column; gap:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="font-size:13.5px;">${esc(c.name)}</strong>
+              <span class="badge" data-mood="calm">${esc(c.cert)}</span>
+            </div>
+            <div class="muted">擅长：${esc(c.focus)}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span style="font-size:12px; font-weight:600; color:var(--mood-calm-text);">${esc(c.fee)}</span>
+              <div style="display:flex; gap:6px;">
+                ${c.custom ? `<button type="button" class="btn-soft del-counselor" data-cid="${c.id}" style="color:var(--danger-text);">删除</button>` : ""}
+                <button type="button" class="btn-soft book-btn" data-name="${esc(c.name)}" style="background:var(--text-main); color:#FFF;">立即预约</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+
+        document.getElementById("bookingList").innerHTML = state.bookings.length
+          ? state.bookings.map((b) => `
+            <div style="padding:10px 12px; background:var(--bg-subtle); border-radius:10px; font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div style="font-weight:600;">${esc(b.counselor)} · ${esc(b.type)}</div>
+                <div class="muted">时段：${esc(b.slot)}${b.topic ? " ｜ " + esc(b.topic) : ""}</div>
+              </div>
+              <button type="button" class="btn-soft cancel-book" data-bid="${b.id}" style="color:var(--danger-text);">取消</button>
+            </div>
+          `).join("")
+          : '<div class="muted">暂无预约记录</div>';
+      }
+
+      document.getElementById("counselorList").addEventListener("click", (e) => {
+        const delBtn = e.target.closest(".del-counselor");
+        if (delBtn) {
+          state.customCounselors = (state.customCounselors || []).filter((x) => x.id !== delBtn.dataset.cid);
+          saveState(); renderCounselors(); showToast("已移除该咨询师");
+          return;
+        }
+        const btn = e.target.closest(".book-btn");
+        if (!btn) return;
+        bookingTargetName = btn.dataset.name;
+        document.getElementById("bookCounselorName").textContent = bookingTargetName;
+        document.getElementById("bookModal").classList.add("open");
+      });
+      document.getElementById("bookingList").addEventListener("click", (e) => {
+        const btn = e.target.closest(".cancel-book");
+        if (!btn) return;
+        state.bookings = state.bookings.filter((b) => b.id !== btn.dataset.bid);
+        saveState(); renderCounselors();
+      renderProfile(); showToast("已取消该预约");
+      });
+      document.getElementById("btnCloseBook").addEventListener("click", () => document.getElementById("bookModal").classList.remove("open"));
+      document.getElementById("btnConfirmBook").addEventListener("click", () => {
+        state.bookings.unshift({
+          id: "b" + Date.now(), counselor: bookingTargetName,
+          type: document.getElementById("bookType").value,
+          slot: document.getElementById("bookSlot").value,
+          topic: document.getElementById("bookTopic").value.trim()
+        });
+        saveState(); document.getElementById("bookTopic").value = "";
+        document.getElementById("bookModal").classList.remove("open");
+        renderCounselors(); showToast("预约提交成功");
+      });
+
+      // 私密心事本页面（已取消密码锁，点击直接进入）
+      function renderSecretNotes() {
+        const list = state.secretNotes || [];
+        document.getElementById("secretList").innerHTML = list.length
+          ? list.map((n) => `
+            <div style="padding:10px 12px; background:var(--bg-subtle); border-radius:10px; border:1px solid var(--border-soft);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <strong style="font-size:13px;">${esc(n.title || "无题心事")}</strong>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span class="muted" style="font-size:11px;">${n.date}</span>
+                  <button type="button" class="btn-soft del-secret" data-sid="${n.id}" style="padding:2px 7px; font-size:11px; color:var(--danger-text);">删</button>
+                </div>
+              </div>
+              <div style="font-size:13px; white-space:pre-wrap;">${esc(n.body)}</div>
+            </div>
+          `).join("")
+          : '<div class="muted">还没有私密心事，写下第一条吧。</div>';
+      }
+
+      document.getElementById("btnLockApp").addEventListener("click", () => {
+        renderSecretNotes();
+        document.getElementById("secretModal").classList.add("open");
+      });
+
+      document.getElementById("btnCloseSecret").addEventListener("click", () => {
+        document.getElementById("secretModal").classList.remove("open");
+      });
+
+      document.getElementById("btnSaveSecret").addEventListener("click", () => {
+        const title = document.getElementById("secretTitle").value.trim();
+        const body = document.getElementById("secretBody").value.trim();
+        if (!body) return showToast("写点心事再保存吧");
+        state.secretNotes = state.secretNotes || [];
+        state.secretNotes.unshift({ id: "s" + Date.now(), date: todayStr, title: title || "悄悄话", body });
+        saveState();
+        document.getElementById("secretTitle").value = "";
+        document.getElementById("secretBody").value = "";
+        renderSecretNotes();
+        showToast("已存入私密心事本");
+      });
+
+      document.getElementById("secretList").addEventListener("click", (e) => {
+        const btn = e.target.closest(".del-secret");
+        if (!btn) return;
+        state.secretNotes = (state.secretNotes || []).filter((n) => n.id !== btn.dataset.sid);
+        saveState(); renderSecretNotes(); showToast("已删除该条心事");
+      });
+
+      // 紧急求助与导出
+      const sosModal = document.getElementById("sosModal");
+      document.getElementById("btnOpenSos").addEventListener("click", () => sosModal.classList.add("open"));
+      document.getElementById("btnTriggerSos2").addEventListener("click", () => sosModal.classList.add("open"));
+      document.getElementById("btnCloseSos").addEventListener("click", () => sosModal.classList.remove("open"));
+
+      function dl(name, content, type) {
+        const blob = new Blob(["\uFEFF" + content], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      }
+      document.getElementById("btnExportJson").addEventListener("click", () => {
+        dl(`moodnote-v4-backup-${todayStr}.json`, JSON.stringify(state, null, 2), "application/json;charset=utf-8");
+        showToast("已导出 JSON 备份");
+      });
+      document.getElementById("btnExportMd").addEventListener("click", () => {
+        const sorted = [...state.entries].sort((a, b) => b.date.localeCompare(a.date));
+        const blocks = sorted.map((e) => {
+          const m = MOODS[e.mood] || MOODS.neutral;
+          const [y, mo, d] = e.date.split("-");
+          const body = (e.note || "").trim();
+          const meta = `${y}年${Number(mo)}月${Number(d)}日  |  ${m.label}  |  ${body.length}字`;
+          return body ? `${meta}\r\n\r\n${body}` : meta;
+        });
+        dl(`心语备忘录-${todayStr}.txt`, blocks.join("\r\n\r\n\r\n"), "text/plain;charset=utf-8");
+        showToast("已导出极简备忘录格式日记");
+      });
+
+
+      loadDateIntoForm(todayStr);
+      renderHome();
+      renderCircle();
+      renderQuiz();
+      renderCounselors();
+    })();
+  </script>
+</body>
+</html>

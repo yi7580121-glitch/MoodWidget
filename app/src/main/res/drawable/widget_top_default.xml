@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶部渐变（默认未记录）：对应网页版 linear-gradient(135deg, #DCE6F7, #EAE4F5) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#DCE6F7" android:endColor="#EAE4F5" />
+    <corners android:topLeftRadius="18dp" android:topRightRadius="18dp" />
+</shape>

@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      这个应用刻意不声明任何 Activity：
-      桌面 Widget 是唯一入口，点击心情按钮只写本地数据并刷新卡片，绝不打开页面。
+      两种入口：
+      1. 桌面 Widget：心情按钮只保存数据 + 刷新卡片，不打开页面；点卡片空白处进入 MainActivity。
+      2. MainActivity：全屏 WebView 加载 assets/index.html（v5.5 完整功能）。
     -->
     <application
         android:allowBackup="false"
@@ -12,6 +13,17 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name=".MoodWidgetProvider"
