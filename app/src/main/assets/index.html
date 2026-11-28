@@ -1269,39 +1269,73 @@
 
       let state = loadState();
 
-      /* ===== Android WebView 数据同步桥（普通浏览器打开时自动跳过） ===== */
-      // 原生端每次 onResume() 都会调用这个全局函数，把 SharedPreferences 的最新记录强制塞进来。
-      // 按日期合并，只补缺失或覆盖心情变化；没有变化就不会刷新，避免死循环。
+      /* ===== Android WebView 数据同步桥（普通浏览器打开时自动跳过） =====
+         设计要点：注入只改数据 + 直接重绘，绝不调用 location.reload()。
+         reload 会再次触发 onPageFinished -> pushToWeb -> 注入，是 Ping-Pong 死循环的根源。 */
+      let syncingFromNative = false;   // 重入锁：注入引起的重绘期间禁止回写原生
+      let syncTimer = null;            // 防抖：短时间内的多次注入合并为一次
+      let lastNativeSignature = "";    // 数据签名：完全相同的数据不再处理
+
       window.updateFromNative = function (data) {
         try {
           const records = Array.isArray(data) ? data : (typeof data === "string" ? JSON.parse(data) : []);
-          let changed = false;
-          records.forEach(function (r) {
-            if (!r || !r.date || !r.mood) return;
-            const idx = state.entries.findIndex(function (x) { return x.date === r.date; });
-            if (idx >= 0) {
-              if (state.entries[idx].mood !== r.mood) {
-                state.entries[idx].mood = r.mood;
-                changed = true;
-              }
-            } else {
-              state.entries.unshift({
-                id: "e" + Date.now() + "_" + r.date,
-                date: r.date,
-                mood: r.mood,
-                intensity: 3,
-                tags: [],
-                note: "",
-                privacy: "private"
+          const signature = JSON.stringify(records);
+          if (signature === lastNativeSignature) return;   // 数据没变，直接跳过
+
+          if (syncTimer) clearTimeout(syncTimer);
+          syncTimer = setTimeout(function () {
+            syncTimer = null;
+            if (syncingFromNative) return;
+            syncingFromNative = true;
+            try {
+              // 同一天只保留 time 最新的一条，避免多条记录来回覆盖导致 changed 永远为真
+              const byDate = {};
+              records.forEach(function (r) {
+                if (!r || !r.date || !r.mood) return;
+                const prev = byDate[r.date];
+                // time 为 HH:mm，字典序即时间序；时间相同则保留后到的
+                if (!prev || String(r.time || "") >= String(prev.time || "")) {
+                  byDate[r.date] = r;
+                }
               });
-              changed = true;
+
+              let changed = false;
+              Object.keys(byDate).forEach(function (date) {
+                const mood = byDate[date].mood;
+                const idx = state.entries.findIndex(function (x) { return x.date === date; });
+                if (idx >= 0) {
+                  if (state.entries[idx].mood !== mood) {
+                    state.entries[idx].mood = mood;
+                    changed = true;
+                  }
+                } else {
+                  state.entries.unshift({
+                    id: "native_" + date,
+                    date: date,
+                    mood: mood,
+                    intensity: 3,
+                    tags: [],
+                    note: "",
+                    privacy: "private"
+                  });
+                  changed = true;
+                }
+              });
+
+              if (changed) {
+                // 直接写存储，不经过 saveState 包装，杜绝回写原生
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+                // 只重绘界面，绝不 reload 页面
+                try { renderHome(); } catch (err) {}
+                try { renderWeekStrip(); } catch (err) {}
+                try { renderStats(); } catch (err) {}
+                try { renderMoodPlant(); } catch (err) {}
+              }
+              lastNativeSignature = signature;
+            } finally {
+              syncingFromNative = false;
             }
-          });
-          if (changed) {
-            // 直接写 localStorage，不经过 saveState 包装，避免触发网页 -> 原生的回写循环
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
-            setTimeout(function () { location.reload(); }, 80);
-          }
+          }, 60);
         } catch (err) {}
       };
 
@@ -1309,6 +1343,7 @@
       const __origSaveState = saveState;
       saveState = function () {
         __origSaveState();
+        if (syncingFromNative) return;   // 注入引起的重绘不回写，防止循环
         try {
           if (window.JSBridge && typeof window.JSBridge.onWebMoodSaved === "function") {
             const todayEntry = state.entries.find(function (x) { return x.date === todayStr; });

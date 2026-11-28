@@ -17,17 +17,20 @@ import android.widget.FrameLayout
 /**
  * 完整 App 主界面：全屏 WebView 加载 assets/index.html（v5.5）。
  *
- * 数据同步采用最简单直接的写法，不依赖任何实时监听：
- *   1. 每次 onResume()（包括从桌面卡片点进来）读取 SharedPreferences，
- *      用 evaluateJavascript 强制调用网页的 window.updateFromNative(data)。
- *   2. 网页保存日记时调用 JSBridge.onWebMoodSaved(date, mood)，
- *      原生写入 SharedPreferences 并立刻刷新桌面卡片。
- *   3. 实现 onShowFileChooser，让网页的头像/音乐导入能拉起系统文件管理器。
+ * 数据同步（已修复 Ping-Pong 死循环）：
+ *   1. 每次 onResume() 读取 SharedPreferences，用 evaluateJavascript 调用网页 window.updateFromNative(data)。
+ *   2. 网页只合并数据并直接重绘，绝不 reload 页面（reload 会再次触发 onPageFinished -> 注入 -> 死循环）。
+ *   3. 注入期间 isUpdatingFromNative = true，网页若在此窗口回写会被直接忽略，形成双保险。
+ *   4. 网页保存日记时调用 JSBridge.onWebMoodSaved(date, mood)，原生写入 SharedPreferences 并刷新桌面卡片。
  */
 class MainActivity : Activity() {
 
     private var webView: WebView? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    /** 原生正在向网页注入数据；此期间忽略网页回写，避免双向循环。 */
+    @Volatile
+    private var isUpdatingFromNative = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +64,7 @@ class MainActivity : Activity() {
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                // 页面刚加载完时再推一次，保证 window.updateFromNative 已经存在
+                // 页面刚加载完时推一次，保证 window.updateFromNative 已经存在
                 pushToWeb()
             }
         }
@@ -99,15 +102,25 @@ class MainActivity : Activity() {
         try {
             val json = MoodStorage.pendingRecordsJson(applicationContext)
             val script = "window.updateFromNative && window.updateFromNative(" + json + ");"
-            wv.evaluateJavascript(script, null)
+
+            // 打开注入窗口。网页端有 60ms 防抖 + 重绘，回调后延迟 400ms 再关闭窗口，
+            // 确保整个注入过程里网页的回写都被忽略。
+            isUpdatingFromNative = true
+            wv.evaluateJavascript(script, object : ValueCallback<String> {
+                override fun onReceiveValue(value: String?) {
+                    wv.postDelayed({ isUpdatingFromNative = false }, 400)
+                }
+            })
         } catch (e: Exception) {
-            // 数据推送失败不应影响页面显示
+            isUpdatingFromNative = false
         }
     }
 
     /** 网页 -> 原生：网页保存日记后回调，回写本地存储并刷新桌面小组件。 */
     @JavascriptInterface
     fun onWebMoodSaved(date: String, mood: String) {
+        // 原生正在注入数据时，网页的回写是注入引起的副作用，直接忽略，阻断循环
+        if (isUpdatingFromNative) return
         try {
             MoodStorage.saveFromWeb(applicationContext, date, mood)
             MoodWidgetProvider.refreshAll(applicationContext)
