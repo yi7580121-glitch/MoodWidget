@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="text_main">#2F2D2A</color>
+    <color name="text_muted">#7C776F</color>
+    <color name="border_soft">#E5DFD5</color>
+    <color name="surface">#FFFFFF</color>
+
+    <color name="joy_bg">#FCE7A2</color>
+    <color name="joy_border">#F4C95D</color>
+    <color name="joy_text">#7A5600</color>
+
+    <color name="calm_bg">#CBE6D3</color>
+    <color name="calm_border">#88C49E</color>
+    <color name="calm_text">#24593B</color>
+
+    <color name="neutral_bg">#E8E6E1</color>
+    <color name="neutral_border">#C7C2B8</color>
+    <color name="neutral_text">#57534E</color>
+
+    <color name="anxious_bg">#DDD6EE</color>
+    <color name="anxious_border">#AC9CD6</color>
+    <color name="anxious_text">#4A3A70</color>
+
+    <color name="sad_bg">#C9DFEC</color>
+    <color name="sad_border">#84B3CF</color>
+    <color name="sad_text">#26526E</color>
+
+    <color name="angry_bg">#F6D5CF</color>
+    <color name="angry_border">#DF9387</color>
+    <color name="angry_text">#7D2D23</color>
+
+    <color name="ic_launcher_background">#CBE6D3</color>
+</resources>

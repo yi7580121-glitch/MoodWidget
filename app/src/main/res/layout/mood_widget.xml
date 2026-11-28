@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面卡片布局。只能使用 RemoteViews 支持的控件：
+  LinearLayout / TextView / Button / ImageView 等，不能用自定义 View 或 Compose。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="12dp"
+    android:minHeight="112dp">
+
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_title"
+        android:textColor="@color/text_main"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/widget_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:text="@string/widget_status"
+        android:textColor="@color/text_muted"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <!-- 第一行：开心 / 平静 / 平淡 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:orientation="horizontal"
+        android:weightSum="3">
+
+        <Button
+            android:id="@+id/btn_joy"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_joy"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_joy"
+            android:textColor="@color/joy_text"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_calm"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_calm"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_calm"
+            android:textColor="@color/calm_text"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_neutral"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_neutral"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_neutral"
+            android:textColor="@color/neutral_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 第二行：焦虑 / 低落 / 烦躁 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:weightSum="3">
+
+        <Button
+            android:id="@+id/btn_anxious"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_anxious"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_anxious"
+            android:textColor="@color/anxious_text"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_sad"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_sad"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_sad"
+            android:textColor="@color/sad_text"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_angry"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/bg_angry"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:singleLine="true"
+            android:text="@string/mood_angry"
+            android:textColor="@color/angry_text"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+</LinearLayout>

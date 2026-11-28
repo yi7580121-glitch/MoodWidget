@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 茎 -->
+    <path
+        android:pathData="M54,82 L54,50"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeColor="#5D8B6E" />
+
+    <!-- 左叶 -->
+    <path
+        android:pathData="M52,54 C39,50 33,42 38,34 C49,33 55,41 52,54 Z"
+        android:fillColor="#6BB085" />
+
+    <!-- 右叶 -->
+    <path
+        android:pathData="M56,50 C69,46 75,38 70,30 C59,29 53,37 56,50 Z"
+        android:fillColor="#88C49E" />
+
+    <!-- 暖阳 -->
+    <path
+        android:pathData="M78,28 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"
+        android:fillColor="#F4C95D" />
+</vector>

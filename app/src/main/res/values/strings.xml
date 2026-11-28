@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">心语心情贴</string>
+    <string name="widget_description">在桌面上直接记录六种心情，点击即保存，不打开页面。</string>
+    <string name="widget_title">心语 · 今天心情</string>
+    <string name="widget_status">点一下心情按钮即可保存 · 不打开页面</string>
+
+    <string name="mood_joy">☀️ 开心</string>
+    <string name="mood_calm">🌿 平静</string>
+    <string name="mood_neutral">☁️ 平淡</string>
+    <string name="mood_anxious">🌧️ 焦虑</string>
+    <string name="mood_sad">🌊 低落</string>
+    <string name="mood_angry">🔥 烦躁</string>
+</resources>
