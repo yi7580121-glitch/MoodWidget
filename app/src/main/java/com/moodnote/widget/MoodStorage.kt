@@ -61,24 +61,60 @@ object MoodStorage {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     /** 点击心情按钮时调用：写入当天记录并保留最近 500 条历史。 */
-    fun save(context: Context, mood: String) {
+    fun save(context: Context, mood: String) = saveAt(context, mood, todayKey())
+
+    /**
+     * 网页（WebView）保存日记后回写到原生。
+     * 桌面卡片只展示今天，所以非今天的历史只进入 history，不覆盖卡片状态。
+     */
+    fun saveFromWeb(context: Context, date: String, mood: String) {
+        if (mood !in Moods.ALL) return
+        if (date == todayKey()) saveAt(context, mood, date) else appendHistory(context, date, mood)
+    }
+
+    private fun saveAt(context: Context, mood: String, date: String) {
         if (mood !in Moods.ALL) return
 
-        val today = todayKey()
         val time = nowTime()
         val p = prefs(context)
 
         val history = HashSet(p.getStringSet(KEY_HISTORY, emptySet()) ?: emptySet())
-        history.add("$today|$mood|$time")
+        history.add("$date|$mood|$time")
         val trimmed = history.toSortedSet().toList().takeLast(MAX_HISTORY).toSet()
 
         p.edit()
-            .putString(KEY_LAST_DATE, today)
+            .putString(KEY_LAST_DATE, date)
             .putString(KEY_LAST_MOOD, mood)
             .putString(KEY_LAST_TIME, time)
             .putInt(KEY_TOTAL, p.getInt(KEY_TOTAL, 0) + 1)
             .putStringSet(KEY_HISTORY, trimmed)
             .apply()
+    }
+
+    private fun appendHistory(context: Context, date: String, mood: String) {
+        val p = prefs(context)
+        val history = HashSet(p.getStringSet(KEY_HISTORY, emptySet()) ?: emptySet())
+        history.add("$date|$mood|${nowTime()}")
+        p.edit()
+            .putStringSet(KEY_HISTORY, history.toSortedSet().toList().takeLast(MAX_HISTORY).toSet())
+            .apply()
+    }
+
+    /** 把原生历史记录导出成 JSON，供 App 启动时注入网页 localStorage。 */
+    fun pendingRecordsJson(context: Context): String {
+        val array = org.json.JSONArray()
+        history(context).toSortedSet().forEach { item ->
+            val parts = item.split("|")
+            if (parts.size >= 3 && parts[1] in Moods.ALL) {
+                array.put(
+                    org.json.JSONObject()
+                        .put("date", parts[0])
+                        .put("mood", parts[1])
+                        .put("time", parts[2])
+                )
+            }
+        }
+        return array.toString()
     }
 
     /** 今天是否已记录；返回心情 key 或 null。 */

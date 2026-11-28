@@ -54,7 +54,7 @@ class MoodWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
     }
 
-    private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+    fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.mood_widget)
 
         // 顶部：今日心情大图标 / 标题 / 状态文字 / 渐变背景
@@ -135,6 +135,14 @@ class MoodWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        /** 网页保存日记后由 MainActivity 调用，刷新桌面上所有卡片实例。 */
+        fun refreshAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, MoodWidgetProvider::class.java))
+            val provider = MoodWidgetProvider()
+            for (id in ids) provider.updateWidget(context, manager, id)
+        }
+
         const val ACTION_MOOD = "com.moodnote.widget.ACTION_MOOD"
         const val EXTRA_MOOD = "mood"
         const val EXTRA_WIDGET_ID = "appWidgetId"
