@@ -2,11 +2,9 @@ package com.moodnote.widget
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -30,27 +28,31 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var pendingConsumed = false
+
+    /** 一次性注入标记，放在 Activity 上供静态桥接类读写。 */
+    @Volatile
+    var pendingConsumed = false
 
     /** 供网页调用：JSBridge.onWebMoodSaved(date, mood) / MoodNative.takePending()。 */
-    inner class JsBridge {
+    class JsBridge(private val activity: MainActivity) {
+
         /** 网页保存日记后回写原生；同值忽略，避免注入引起的回写循环。 */
         @JavascriptInterface
         fun onWebMoodSaved(date: String, mood: String) {
-            if (date != today()) return
-            if (MoodStorage.todayMood(this@MainActivity) == mood) return
-            runOnUiThread {
-                MoodStorage.saveFromWeb(this@MainActivity, date, mood)
-                MoodWidgetProvider.refreshAll(this@MainActivity)
+            if (date != activity.today()) return
+            if (MoodStorage.todayMood(activity) == mood) return
+            activity.runOnUiThread {
+                MoodStorage.saveFromWeb(activity, date, mood)
+                MoodWidgetProvider.refreshAll(activity)
             }
         }
 
         /** 原生 -> 网页：只在本次进程首次调用时返回待注入记录。 */
         @JavascriptInterface
         fun takePending(): String {
-            if (pendingConsumed) return "[]"
-            pendingConsumed = true
-            return MoodStorage.pendingRecordsJson(this@MainActivity.applicationContext)
+            if (activity.pendingConsumed) return "[]"
+            activity.pendingConsumed = true
+            return MoodStorage.pendingRecordsJson(activity.applicationContext)
         }
     }
 
@@ -58,7 +60,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         // 页面外层背景是 #F1EDE4，统一底色避免加载瞬间出现黑/白闪屏
-        val pageBg = Color.parseColor("#F1EDE4")
+        val pageBg = 0xFFF1EDE4.toInt()
         window.setBackgroundDrawable(ColorDrawable(pageBg))
         val root = FrameLayout(this).apply { setBackgroundColor(pageBg) }
         webView = WebView(this).apply { setBackgroundColor(pageBg) }
@@ -82,28 +84,26 @@ class MainActivity : Activity() {
         }
 
         // 两个名字指向同一个桥对象：JSBridge 用于回写，MoodNative 用于启动时取待注入数据
-        val bridge = JsBridge()
+        val bridge = JsBridge(this)
         webView.addJavascriptInterface(bridge, "JSBridge")
         webView.addJavascriptInterface(bridge, "MoodNative")
 
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
             ): Boolean {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
 
-                val accept = fileChooserParams?.acceptTypes
-                    ?.firstOrNull { it.isNotBlank() }
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "*/*"
+                val types = fileChooserParams.acceptTypes
+                val accept = if (types != null && types.isNotEmpty()) types[0] else "*/*"
                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = accept
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.isMultiple ?: false)
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams.isMultiple)
                 }
                 startActivityForResult(Intent.createChooser(intent, "选择文件"), REQ_FILE_CHOOSER)
                 return true
@@ -134,21 +134,6 @@ class MainActivity : Activity() {
         callback.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
     }
 
-    override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK &&
-            event.action == KeyEvent.ACTION_UP &&
-            webView.canGoBack()
-        ) {
-            webView.goBack()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
     override fun onDestroy() {
         filePathCallback?.onReceiveValue(null)
         filePathCallback = null
@@ -156,7 +141,7 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun today(): String =
+    fun today(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
     companion object {
