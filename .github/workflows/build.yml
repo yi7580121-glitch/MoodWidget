@@ -27,7 +27,19 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: |
+          set +e
+          ./gradlew assembleDebug 2>&1 | tee build.log
+          RC=${PIPESTATUS[0]}
+          exit $RC
+
+      - name: Dump compiler errors to summary
+        if: failure()
+        run: |
+          echo '### Kotlin / Gradle 编译错误' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -aE '^e: |error:|FAILED|What went wrong|Caused by:' build.log | head -80 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

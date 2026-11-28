@@ -13,136 +13,146 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 完整 App 主界面：全屏 WebView 加载 assets/index.html（v5.5）。
  *
- * 1. 双向数据桥：启动时把 SharedPreferences 的历史注入 localStorage；网页保存日记后回写原生并刷新桌面卡片。
- * 2. 文件选择：实现 onShowFileChooser，让网页里的头像/本地音乐 input 能拉起文件管理器与相册。
- * 3. 启动观感：窗口与 WebView 底色使用页面同色，避免加载瞬间黑屏/白屏。
+ * 数据同步采用最简单直接的写法，不依赖任何实时监听：
+ *   1. 每次 onResume()（包括从桌面卡片点进来）读取 SharedPreferences，
+ *      用 evaluateJavascript 强制调用网页的 window.updateFromNative(data)。
+ *   2. 网页保存日记时调用 JSBridge.onWebMoodSaved(date, mood)，
+ *      原生写入 SharedPreferences 并立刻刷新桌面卡片。
+ *   3. 实现 onShowFileChooser，让网页的头像/音乐导入能拉起系统文件管理器。
  */
 class MainActivity : Activity() {
 
-    private lateinit var webView: WebView
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
-
-    /** 一次性注入标记，放在 Activity 上供静态桥接类读写。 */
-    @Volatile
-    var pendingConsumed = false
-
-    /** 供网页调用：JSBridge.onWebMoodSaved(date, mood) / MoodNative.takePending()。 */
-    class JsBridge(private val activity: MainActivity) {
-
-        /** 网页保存日记后回写原生；同值忽略，避免注入引起的回写循环。 */
-        @JavascriptInterface
-        fun onWebMoodSaved(date: String, mood: String) {
-            if (date != activity.today()) return
-            if (MoodStorage.todayMood(activity) == mood) return
-            activity.runOnUiThread {
-                MoodStorage.saveFromWeb(activity, date, mood)
-                MoodWidgetProvider.refreshAll(activity)
-            }
-        }
-
-        /** 原生 -> 网页：只在本次进程首次调用时返回待注入记录。 */
-        @JavascriptInterface
-        fun takePending(): String {
-            if (activity.pendingConsumed) return "[]"
-            activity.pendingConsumed = true
-            return MoodStorage.pendingRecordsJson(activity.applicationContext)
-        }
-    }
+    private var webView: WebView? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 页面外层背景是 #F1EDE4，统一底色避免加载瞬间出现黑/白闪屏
+        // 页面底色 #F1EDE4，避免加载瞬间黑屏/白屏
         val pageBg = 0xFFF1EDE4.toInt()
         window.setBackgroundDrawable(ColorDrawable(pageBg))
-        val root = FrameLayout(this).apply { setBackgroundColor(pageBg) }
-        webView = WebView(this).apply { setBackgroundColor(pageBg) }
-        root.addView(
-            webView,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
-        setContentView(root)
 
-        webView.settings.apply {
-            javaScriptEnabled = true          // 记录、图表、导入逻辑全部由 JS 驱动
-            domStorageEnabled = true          // localStorage 持久化，file:// 下也必须开启
-            databaseEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
-            cacheMode = WebSettings.LOAD_DEFAULT
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            textZoom = 100                    // 固定字号，避免系统字体放大导致布局错乱
+        val root = FrameLayout(this)
+        root.setBackgroundColor(pageBg)
+        val wv = WebView(this)
+        wv.setBackgroundColor(pageBg)
+        root.addView(wv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setContentView(root)
+        webView = wv
+
+        val settings = wv.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.allowFileAccess = true
+        settings.allowContentAccess = true
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.textZoom = 100
+
+        // 直接把 Activity 作为桥对象暴露给 JS，避免使用内部类 / 复杂签名
+        wv.addJavascriptInterface(this, "JSBridge")
+
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                // 页面刚加载完时再推一次，保证 window.updateFromNative 已经存在
+                pushToWeb()
+            }
         }
 
-        // 两个名字指向同一个桥对象：JSBridge 用于回写，MoodNative 用于启动时取待注入数据
-        val bridge = JsBridge(this)
-        webView.addJavascriptInterface(bridge, "JSBridge")
-        webView.addJavascriptInterface(bridge, "MoodNative")
-
-        webView.webViewClient = WebViewClient()
-        webView.webChromeClient = object : WebChromeClient() {
+        wv.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
-                webView: WebView,
-                filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: FileChooserParams
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: WebChromeClient.FileChooserParams
             ): Boolean {
-                this@MainActivity.filePathCallback?.onReceiveValue(null)
-                this@MainActivity.filePathCallback = filePathCallback
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
 
-                val types = fileChooserParams.acceptTypes
-                val accept = if (types != null && types.isNotEmpty()) types[0] else "*/*"
-                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = accept
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams.isMultiple)
-                }
+                val intent = Intent(Intent.ACTION_GET_CONTENT)
+                intent.addCategory(Intent.CATEGORY_OPENABLE)
+                intent.type = "*/*"
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 startActivityForResult(Intent.createChooser(intent, "选择文件"), REQ_FILE_CHOOSER)
                 return true
             }
         }
 
-        webView.loadUrl("file:///android_asset/index.html")
+        wv.loadUrl("file:///android_asset/index.html")
     }
 
-    @Deprecated("Deprecated in Java")
+    override fun onResume() {
+        super.onResume()
+        // 每次进入 App（含从桌面卡片点开）都强制把原生最新数据塞给网页
+        pushToWeb()
+    }
+
+    /** 原生 -> 网页：调用网页里的全局函数 window.updateFromNative(data)。 */
+    private fun pushToWeb() {
+        val wv = webView ?: return
+        try {
+            val json = MoodStorage.pendingRecordsJson(applicationContext)
+            val script = "window.updateFromNative && window.updateFromNative(" + json + ");"
+            wv.evaluateJavascript(script, null)
+        } catch (e: Exception) {
+            // 数据推送失败不应影响页面显示
+        }
+    }
+
+    /** 网页 -> 原生：网页保存日记后回调，回写本地存储并刷新桌面小组件。 */
+    @JavascriptInterface
+    fun onWebMoodSaved(date: String, mood: String) {
+        try {
+            MoodStorage.saveFromWeb(applicationContext, date, mood)
+            MoodWidgetProvider.refreshAll(applicationContext)
+        } catch (e: Exception) {
+            // 忽略非法参数，避免网页脚本崩溃
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_FILE_CHOOSER) return
 
-        val callback = filePathCallback ?: return
-        filePathCallback = null
+        val callback = fileCallback ?: return
+        fileCallback = null
 
-        val uris = mutableListOf<Uri>()
+        val list = ArrayList<Uri>()
         if (resultCode == RESULT_OK && data != null) {
-            data.clipData?.let { clip ->
-                for (i in 0 until clip.itemCount) {
-                    clip.getItemAt(i)?.uri?.let { uris.add(it) }
+            val clip = data.clipData
+            if (clip != null) {
+                var i = 0
+                while (i < clip.itemCount) {
+                    val item = clip.getItemAt(i)
+                    if (item != null) list.add(item.uri)
+                    i++
                 }
             }
-            data.data?.let { uris.add(it) }
+            val single = data.data
+            if (single != null) list.add(single)
         }
+
         // 取消选择时必须回调 null，否则下一次点击文件选择会失效
-        callback.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+        if (list.isEmpty()) callback.onReceiveValue(null)
+        else callback.onReceiveValue(list.toTypedArray())
     }
 
     override fun onDestroy() {
-        filePathCallback?.onReceiveValue(null)
-        filePathCallback = null
-        webView.destroy()
+        val callback = fileCallback
+        if (callback != null) callback.onReceiveValue(null)
+        fileCallback = null
+
+        val wv = webView
+        if (wv != null) wv.destroy()
+        webView = null
         super.onDestroy()
     }
-
-    fun today(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
     companion object {
         private const val REQ_FILE_CHOOSER = 1001

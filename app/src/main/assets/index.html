@@ -1269,30 +1269,16 @@
 
       let state = loadState();
 
-      /* ===== Android WebView 双向同步桥（在普通浏览器打开时自动跳过） ===== */
-      // 网页保存日记后通知原生；原生会对比日期与心情，相同则忽略，避免循环。
-      const __origSaveState = saveState;
-      saveState = function () {
-        __origSaveState();
+      /* ===== Android WebView 数据同步桥（普通浏览器打开时自动跳过） ===== */
+      // 原生端每次 onResume() 都会调用这个全局函数，把 SharedPreferences 的最新记录强制塞进来。
+      // 按日期合并，只补缺失或覆盖心情变化；没有变化就不会刷新，避免死循环。
+      window.updateFromNative = function (data) {
         try {
-          if (window.JSBridge && typeof window.JSBridge.onWebMoodSaved === "function") {
-            const todayEntry = state.entries.find((x) => x.date === todayStr);
-            if (todayEntry && todayEntry.mood) {
-              window.JSBridge.onWebMoodSaved(todayEntry.date, todayEntry.mood);
-            }
-          }
-        } catch (err) {}
-      };
-
-      // App 启动时把桌面小组件的历史记录并入网页数据并写入 localStorage。
-      try {
-        if (window.MoodNative && typeof window.MoodNative.takePending === "function") {
-          const pendingRaw = window.MoodNative.takePending();
-          const records = pendingRaw ? JSON.parse(pendingRaw) : [];
+          const records = Array.isArray(data) ? data : (typeof data === "string" ? JSON.parse(data) : []);
           let changed = false;
-          records.forEach((r) => {
+          records.forEach(function (r) {
             if (!r || !r.date || !r.mood) return;
-            const idx = state.entries.findIndex((x) => x.date === r.date);
+            const idx = state.entries.findIndex(function (x) { return x.date === r.date; });
             if (idx >= 0) {
               if (state.entries[idx].mood !== r.mood) {
                 state.entries[idx].mood = r.mood;
@@ -1312,11 +1298,26 @@
             }
           });
           if (changed) {
-            saveState();
-            setTimeout(() => location.reload(), 80);
+            // 直接写 localStorage，不经过 saveState 包装，避免触发网页 -> 原生的回写循环
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+            setTimeout(function () { location.reload(); }, 80);
           }
-        }
-      } catch (err) {}
+        } catch (err) {}
+      };
+
+      // 网页保存日记后把当天心情丢给原生，原生负责存 SharedPreferences 并刷新桌面卡片。
+      const __origSaveState = saveState;
+      saveState = function () {
+        __origSaveState();
+        try {
+          if (window.JSBridge && typeof window.JSBridge.onWebMoodSaved === "function") {
+            const todayEntry = state.entries.find(function (x) { return x.date === todayStr; });
+            if (todayEntry && todayEntry.mood) {
+              window.JSBridge.onWebMoodSaved(String(todayEntry.date), String(todayEntry.mood));
+            }
+          }
+        } catch (err) {}
+      };
 
       let selectedMood = "calm";
       let selectedIntensity = 3;
