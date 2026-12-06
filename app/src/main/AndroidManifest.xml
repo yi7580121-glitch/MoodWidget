@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
+      Android 9 及以下把海报写进 Pictures 需要外部存储写权限；
+      Android 10+ 走 MediaStore 分区存储，无需任何权限（所以用 maxSdkVersion 限住）。
+    -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!--
       两种入口：
       1. 桌面 Widget：心情按钮只保存数据 + 刷新卡片，不打开页面；点卡片空白处进入 MainActivity。
       2. MainActivity：全屏 WebView 加载 assets/index.html（v5.5 完整功能）。

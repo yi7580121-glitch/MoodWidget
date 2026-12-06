@@ -1862,11 +1862,11 @@
   <!-- 第三部分：生成的海报全屏预览弹窗（清新淡粉薄荷毛玻璃外围背景） -->
   <div class="poster-glass-backdrop" id="posterPreviewModal">
     <div class="lightbox-bar" style="color:#2F2D2A;">
-      <span style="font-weight:600;">📱 长按图片保存到手机相册</span>
+      <span style="font-weight:600;">📱 点下方按钮保存到相册</span>
       <button type="button" id="btnClosePosterPreview" style="background:rgba(255,255,255,0.85); color:#2F2D2A; border:1px solid rgba(47,45,42,0.15); padding:5px 12px; border-radius:999px; font-size:12px; font-weight:600;">✕ 关闭</button>
     </div>
     <img id="posterResultImg" class="lightbox-img" src="" alt="极简杂志风海报" style="border-radius:14px; box-shadow:0 14px 38px rgba(47,45,42,0.16);" />
-    <div style="margin-top:12px; color:#57534E; font-size:12.5px;">长按上方海报即可保存，或点击下方按钮</div>
+    <div style="margin-top:12px; color:#57534E; font-size:12.5px;">点下面按钮保存，或长按上方海报保存</div>
     <a id="btnDlPoster" download="moodnote-magazine-poster.png" href="#" style="margin-top:8px; background:#2F2D2A; color:#FFFFFF; text-decoration:none; padding:8px 18px; border-radius:999px; font-size:12px; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.12);">⬇️ 保存 PNG 到本地</a>
   </div>
 
@@ -2899,12 +2899,48 @@
           document.getElementById("btnDlPoster").href = dataUrl;
           document.getElementById("posterPreviewModal").classList.add("open");
         } catch (err) {
-          showToast("海报生成失败，请检查图片格式");
+          showToast("海报生成失败：" + ((err && err.message) ? err.message : "未知错误"));
         }
       });
 
       document.getElementById("btnClosePosterPreview").addEventListener("click", () => {
         document.getElementById("posterPreviewModal").classList.remove("open");
+      });
+
+      /**
+       * 保存海报。
+       *
+       * Android WebView 既不认 <a download>，也拒绝导航到 data: 链接，所以原来的
+       * 「⬇️ 保存 PNG 到本地」在 App 里点了完全没反应。这里改为优先调用原生桥
+       * JSBridge.savePosterBase64(dataUrl)，由 Kotlin 写进系统相册；
+       * 普通浏览器（无 JSBridge）才回退到 a[download] 下载。
+       */
+      document.getElementById("btnDlPoster").addEventListener("click", function (e) {
+        e.preventDefault();
+
+        const href = this.getAttribute("href") || "";
+        if (href.indexOf("data:image") !== 0) {
+          showToast("海报还在生成，请稍候再点");
+          return;
+        }
+
+        if (window.JSBridge && typeof window.JSBridge.savePosterBase64 === "function") {
+          try {
+            const ok = window.JSBridge.savePosterBase64(href);
+            showToast(ok ? "✅ 已保存到相册：Pictures/MoodNote" : "保存失败，请长按海报手动保存");
+          } catch (err) {
+            showToast("保存失败，请长按海报手动保存");
+          }
+          return;
+        }
+
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = "moodnote-poster.png";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast("✅ 海报已开始下载");
       });
 
       let inlineWallBatchCount = 0;
@@ -2940,8 +2976,8 @@
           document.getElementById("posterResultImg").src = dataUrl;
           document.getElementById("btnDlPoster").href = dataUrl;
           document.getElementById("posterPreviewModal").classList.add("open");
-        }).catch(() => {
-          showToast("海报生成失败，请检查图片格式");
+        }).catch((err) => {
+          showToast("海报生成失败：" + ((err && err.message) ? err.message : "未知错误"));
         });
       }
 

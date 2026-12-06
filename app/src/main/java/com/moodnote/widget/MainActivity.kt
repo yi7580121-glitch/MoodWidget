@@ -1,10 +1,18 @@
 package com.moodnote.widget
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.ColorDrawable
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -13,6 +21,12 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 完整 App 主界面：全屏 WebView 加载 assets/index.html（v5.5）。
@@ -53,10 +67,16 @@ class MainActivity : Activity() {
         settings.databaseEnabled = true
         settings.allowFileAccess = true
         settings.allowContentAccess = true
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.cacheMode = WebSettings.LOAD_NO_CACHE
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.textZoom = 100
+
+        // 强制不吃缓存：覆盖安装后必须立刻用上 APK 里最新的 assets/index.html，
+        // 否则 WebView 可能沿用上一次加载的旧页面，表现为「装了新包却毫无变化」。
+        // 注意：只清 HTTP 缓存与前进后退栈，绝不动 localStorage（那是用户的心情数据）。
+        wv.clearCache(true)
+        wv.clearHistory()
 
         // 直接把 Activity 作为桥对象暴露给 JS，避免使用内部类 / 复杂签名
         wv.addJavascriptInterface(this, "JSBridge")
@@ -88,6 +108,15 @@ class MainActivity : Activity() {
         }
 
         wv.loadUrl("file:///android_asset/index.html")
+
+        // Android 9 及以下写相册需要运行时授权，否则保存海报会失败（Android 10+ 不需要）
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            try {
+                requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_STORAGE)
+            } catch (e: Exception) {
+                // 忽略：用户拒绝时保存海报会提示失败，不影响其它功能
+            }
+        }
     }
 
     override fun onResume() {
@@ -129,6 +158,103 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 网页 -> 原生：保存海报 PNG 到系统相册。
+     *
+     * 为什么必须走原生：Android WebView 不认识 <a download> 属性，也不处理 data: / blob: 链接，
+     * 所以网页里点「保存 PNG 到本地」在 WebView 中不会有任何反应。这里接收 dataURL 的 base64 部分，
+     * 解码成 Bitmap 后写入 MediaStore（Android 10+）或 Pictures 公共目录（Android 9 及以下）。
+     *
+     * @return true 表示已成功写入相册，网页据此提示用户。
+     */
+    @JavascriptInterface
+    fun savePosterBase64(dataUrl: String): Boolean {
+        var saved = false
+        try {
+            val marker = "base64,"
+            val idx = dataUrl.indexOf(marker)
+            if (idx >= 0) {
+                val base64 = dataUrl.substring(idx + marker.length)
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                if (bytes.isNotEmpty()) {
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bitmap != null) {
+                        saved = saveBitmapToGallery(bitmap)
+                        bitmap.recycle()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            saved = false
+        }
+
+        if (saved) {
+            runOnUiThread {
+                Toast.makeText(applicationContext, "海报已保存到相册（Pictures/MoodNote）", Toast.LENGTH_LONG).show()
+            }
+        }
+        return saved
+    }
+
+    /** 把 Bitmap 写进相册，兼容 Android 10 分区存储。 */
+    private fun saveBitmapToGallery(bitmap: Bitmap): Boolean {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
+        val fileName = "moodnote_poster_" + stamp + ".png"
+        var saved = false
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues()
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MoodNote")
+                values.put(MediaStore.Images.Media.IS_PENDING, 1)
+
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    val out = contentResolver.openOutputStream(uri)
+                    if (out != null) {
+                        out.use {
+                            saved = bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                    if (saved) {
+                        val done = ContentValues()
+                        done.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        contentResolver.update(uri, done, null, null)
+                    } else {
+                        contentResolver.delete(uri, null, null)
+                    }
+                }
+            } else {
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "MoodNote")
+                val ready = dir.exists() || dir.mkdirs()
+                if (ready) {
+                    val file = File(dir, fileName)
+                    val stream = FileOutputStream(file)
+                    stream.use {
+                        saved = bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    if (saved) {
+                        MediaScannerConnection.scanFile(
+                            applicationContext,
+                            arrayOf(file.absolutePath),
+                            arrayOf("image/png"),
+                            null
+                        )
+                    } else {
+                        file.delete()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            saved = false
+        }
+
+        return saved
+    }
+
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_FILE_CHOOSER) return
@@ -169,5 +295,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_FILE_CHOOSER = 1001
+        private const val REQ_STORAGE = 1002
     }
 }
