@@ -2789,6 +2789,80 @@
         showToast("已保存看图日记（与首页备忘录独立）");
       });
 
+      /**
+       * 只截取隐藏的纯白 9:16 杂志卡（#magazinePoster），绝不包含预览弹窗的外围 UI
+       * （淡粉渐变背景 / 「长按图片保存」提示条 / 关闭按钮 / 下载按钮）。
+       *
+       * 关键：html2canvas 1.4.1 对 position:fixed + left:-9999px 的离屏元素会按视口
+       * 坐标渲染，导致截出来的是屏幕内容。这里把卡片克隆到一个「绝对定位、屏幕外、
+       * 零边距、白底」的中性舞台，再对克隆体截图。
+       */
+      function capturePosterCard() {
+        return new Promise(function (resolve, reject) {
+          const source = document.getElementById("magazinePoster");
+          if (!source) { reject(new Error("poster-missing")); return; }
+          if (!window.html2canvas) { reject(new Error("lib-missing")); return; }
+
+          // 截图期间强制关闭预览弹窗，从源头杜绝外围 UI 入镜
+          document.getElementById("posterPreviewModal").classList.remove("open");
+
+          const stage = document.createElement("div");
+          stage.style.cssText = "position:absolute; left:-10000px; top:0; margin:0; padding:0; " +
+            "background:#FFFFFF; pointer-events:none; z-index:-1;";
+
+          const clone = source.cloneNode(true);
+          clone.removeAttribute("aria-hidden");
+          // 克隆体回到正常文档流：尺寸仍由原样式决定（375 x 667）
+          clone.style.position = "static";
+          clone.style.left = "auto";
+          clone.style.top = "auto";
+          clone.style.margin = "0";
+          clone.style.border = "0";
+          clone.style.borderRadius = "0";
+          clone.style.boxShadow = "none";
+          clone.style.transform = "none";
+          clone.style.background = "#FFFFFF";
+
+          stage.appendChild(clone);
+          document.body.appendChild(stage);
+
+          const cardWidth = clone.offsetWidth || 375;
+          const cardHeight = clone.offsetHeight || 667;
+
+          function shoot() {
+            requestAnimationFrame(function () {
+              window.html2canvas(clone, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: "#FFFFFF",
+                width: cardWidth,
+                height: cardHeight,
+                windowWidth: cardWidth,
+                windowHeight: cardHeight,
+                scrollX: 0,
+                scrollY: 0,
+                logging: false
+              }).then(function (canvas) {
+                stage.remove();
+                resolve(canvas.toDataURL("image/png"));
+              }).catch(function (err) {
+                stage.remove();
+                reject(err);
+              });
+            });
+          }
+
+          // 等克隆体里的照片加载完再截图，避免灰色占位块
+          const cloneImg = clone.querySelector("#posterImg");
+          if (cloneImg && !cloneImg.complete) {
+            cloneImg.addEventListener("load", shoot, { once: true });
+            cloneImg.addEventListener("error", shoot, { once: true });
+          } else {
+            shoot();
+          }
+        });
+      }
+
       document.getElementById("btnPdPoster").addEventListener("click", async () => {
         const date = document.getElementById("pdDateInput").value || todayStr;
         const text = document.getElementById("pdTextarea").value.trim() || "把今天的心情与微光，安静地放进记忆里。";
@@ -2820,9 +2894,7 @@
         }
         try {
           showToast("正在生成杂志风海报…");
-          const posterEl = document.getElementById("magazinePoster");
-          const outCanvas = await window.html2canvas(posterEl, { scale: 2, useCORS: true, backgroundColor: "#FFFFFF" });
-          const dataUrl = outCanvas.toDataURL("image/png");
+          const dataUrl = await capturePosterCard();
           document.getElementById("posterResultImg").src = dataUrl;
           document.getElementById("btnDlPoster").href = dataUrl;
           document.getElementById("posterPreviewModal").classList.add("open");
@@ -2864,9 +2936,7 @@
           return showToast("海报渲染库加载中，请稍后再试");
         }
         showToast("正在生成杂志风海报…");
-        const posterEl = document.getElementById("magazinePoster");
-        window.html2canvas(posterEl, { scale: 2, useCORS: true, backgroundColor: "#FFFFFF" }).then((outCanvas) => {
-          const dataUrl = outCanvas.toDataURL("image/png");
+        capturePosterCard().then((dataUrl) => {
           document.getElementById("posterResultImg").src = dataUrl;
           document.getElementById("btnDlPoster").href = dataUrl;
           document.getElementById("posterPreviewModal").classList.add("open");
