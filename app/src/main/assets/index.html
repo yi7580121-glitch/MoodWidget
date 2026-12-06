@@ -6,7 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>心语 MoodNote v8.1 · 个人情绪日记与疗愈空间</title>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <!-- 海报渲染库改为本地文件，彻底摆脱对 CDN 的依赖（WebView 断网/被拦截也能生成海报） -->
+  <script src="html2canvas.min.js"></script>
   <style>
     :root {
       --bg-outer: #FFFFFF;

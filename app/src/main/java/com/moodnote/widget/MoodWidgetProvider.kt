@@ -9,6 +9,9 @@ import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 桌面小组件（v5.5 卡片风格）。
@@ -30,7 +33,18 @@ class MoodWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_MOOD) {
+        val action = intent.action
+
+        // 日期 / 时间 / 时区变化时刷新卡片，保证右上角日期跨天后仍然正确
+        if (action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED
+        ) {
+            refreshAll(context)
+            return
+        }
+
+        if (action == ACTION_MOOD) {
             val mood = intent.getStringExtra(EXTRA_MOOD)
             if (mood != null && mood in Moods.ALL) {
                 MoodStorage.save(context, mood)
@@ -73,6 +87,8 @@ class MoodWidgetProvider : AppWidgetProvider() {
                 if (todayMood == null) "心语 · 今天心情" else Moods.label(todayMood)
             )
             views.setTextViewText(R.id.widget_status, MoodStorage.statusText(context))
+            // 右上角日期：取系统当前时间格式化为 MM月dd日（如 12月06日）
+            views.setTextViewText(R.id.widget_date, formatToday())
             views.setInt(R.id.widget_top, "setBackgroundResource", topBackground(todayMood))
 
             // 空白区域：点击打开完整 App
@@ -87,6 +103,12 @@ class MoodWidgetProvider : AppWidgetProvider() {
             }
 
             manager.updateAppWidget(widgetId, views)
+        }
+
+        /** 右上角日期文案：系统当前时间 -> 「MM月dd日」，例如 12月06日。 */
+        private fun formatToday(): String {
+            val formatter = SimpleDateFormat("MM'月'dd'日'", Locale.CHINA)
+            return formatter.format(Date())
         }
 
         /** 顶部渐变背景，与网页版 .widget-top[data-mood="..."] 一一对应。 */
