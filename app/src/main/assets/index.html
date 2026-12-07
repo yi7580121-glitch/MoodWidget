@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v10.3 · 个人情绪日记与疗愈空间</title>
+  <title>心语 MoodNote v10.5 · 个人情绪日记与疗愈空间</title>
   <!-- 海报渲染库本地化，彻底摆脱网络依赖 -->
   <script src="html2canvas.min.js"></script>
   <style>
@@ -1239,6 +1239,8 @@
       border-radius: 12px;
       display: block;
     }
+
+
 
   </style>
 </head>
@@ -5487,6 +5489,28 @@ ${itemsHtml}
   });
 
   })();
+  </script>
+
+  <script>
+
+      // 移动端软键盘弹起监听：保持 position:fixed，使用 translateY 将导航栏平滑下移至键盘下方
+      (function setupKeyboardNavTranslate() {
+        const nav = document.querySelector(".bottom-nav");
+        if (!nav || !window.visualViewport) return;
+
+        function syncNavOffset() {
+          const kbHeight = Math.max(0, Math.round(window.innerHeight - window.visualViewport.height));
+          if (kbHeight > 80) {
+            nav.style.transform = `translateX(-50%) translateY(${kbHeight}px)`;
+          } else {
+            nav.style.transform = "translateX(-50%) translateY(0)";
+          }
+        }
+
+        window.visualViewport.addEventListener("resize", syncNavOffset);
+        window.visualViewport.addEventListener("scroll", syncNavOffset);
+      })();
+
   </script>
 </body>
 </html>
