@@ -80,6 +80,9 @@ class MainActivity : Activity() {
 
         // 直接把 Activity 作为桥对象暴露给 JS，避免使用内部类 / 复杂签名
         wv.addJavascriptInterface(this, "JSBridge")
+        // 网页里导出备份 / 日记使用的是 AndroidBridge.saveToDownloads，
+        // 这里必须另外注册一个同名对象，否则导出会静默失败（WebView 不支持 a[download]）。
+        wv.addJavascriptInterface(this, "AndroidBridge")
 
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -254,6 +257,75 @@ class MainActivity : Activity() {
         return saved
     }
 
+
+    /**
+     * 网页 -> 原生：把文本文件（JSON 备份 / HTML 日记）写进系统公共「下载」目录。
+     *
+     * 网页侧调用的是 window.AndroidBridge.saveToDownloads(name, content, mime)。
+     * Android 10+ 走 MediaStore.Downloads + RELATIVE_PATH="Download"，无需权限；
+     * Android 9 及以下写入 Environment.DIRECTORY_DOWNLOADS 并通知媒体库。
+     */
+    @JavascriptInterface
+    fun saveToDownloads(fileName: String, content: String, mime: String): Boolean {
+        var saved = false
+        try {
+            val safeName = fileName.replace("/", "_").replace("\\", "_").trim().ifEmpty {
+                "moodnote-backup.txt"
+            }
+            val type = mime.trim().ifEmpty { "application/octet-stream" }
+            val bytes = content.toByteArray(Charsets.UTF_8)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues()
+                values.put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                values.put(MediaStore.Downloads.MIME_TYPE, type)
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                values.put(MediaStore.Downloads.IS_PENDING, 1)
+
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    val out = contentResolver.openOutputStream(uri)
+                    if (out != null) {
+                        out.use { it.write(bytes) }
+                        saved = true
+                    }
+                    if (saved) {
+                        val done = ContentValues()
+                        done.put(MediaStore.Downloads.IS_PENDING, 0)
+                        contentResolver.update(uri, done, null, null)
+                    } else {
+                        contentResolver.delete(uri, null, null)
+                    }
+                }
+            } else {
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                val ready = dir.exists() || dir.mkdirs()
+                if (ready) {
+                    val file = File(dir, safeName)
+                    val stream = FileOutputStream(file)
+                    stream.use { it.write(bytes) }
+                    saved = file.exists() && file.length() > 0
+                    if (saved) {
+                        MediaScannerConnection.scanFile(
+                            applicationContext,
+                            arrayOf(file.absolutePath),
+                            arrayOf(type),
+                            null
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            saved = false
+        }
+
+        if (saved) {
+            runOnUiThread {
+                Toast.makeText(applicationContext, "已保存到手机「下载」目录", Toast.LENGTH_SHORT).show()
+            }
+        }
+        return saved
+    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

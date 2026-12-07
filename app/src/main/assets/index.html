@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v10.5 · 个人情绪日记与疗愈空间</title>
+  <title>心语 MoodNote v10.7 · 个人情绪日记与疗愈空间</title>
   <!-- 海报渲染库本地化，彻底摆脱网络依赖 -->
   <script src="html2canvas.min.js"></script>
   <style>
@@ -1558,7 +1558,7 @@
                   <button type="button" class="btn-soft" id="btnLocalPlayMode" title="切换播放模式">🔁 列表循环</button>
                   <label for="localAudioInput" class="btn-soft" style="position:relative; overflow:hidden; display:inline-flex; align-items:center; cursor:pointer;">
                     <span>📂 导入本地音乐</span>
-                    <input type="file" id="localAudioInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+                    <input type="file" id="localAudioInput" accept="audio/*" multiple="multiple" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
                   </label>
                 </div>
               </div>
@@ -3053,12 +3053,16 @@
 
       function renderStats() {
         const sorted = [...state.entries].sort((a, b) => a.date.localeCompare(b.date));
+        const sortedDesc = [...state.entries].sort((a, b) => {
+          const cmp = b.date.localeCompare(a.date);
+          return cmp !== 0 ? cmp : String(b.id || "").localeCompare(String(a.id || ""));
+        });
         const photoNotes = state.photoNotes || {};
         const wallRaw = (state.wallImages || []).map((w, idx) => {
           const obj = typeof w === "string" ? { src: w, date: todayStr, note: "" } : w;
           return { src: obj.src, date: obj.date || todayStr, photoNote: obj.note || "", sourceType: "wall", sourceIdx: idx };
         });
-        const diaryRaw = sorted.flatMap((x) => (x.images || []).map((src, imgIdx) => {
+        const diaryRaw = sortedDesc.flatMap((x) => (x.images || []).map((src, imgIdx) => {
           const pKey = `entry_${x.id}_${imgIdx}`;
           const savedP = photoNotes[pKey];
           return {
@@ -3071,7 +3075,12 @@
             photoKey: pKey
           };
         }));
-        currentWallItems = [...wallRaw, ...diaryRaw];
+        currentWallItems = [...wallRaw, ...diaryRaw].sort((a, b) => {
+          const cmp = String(b.date || "").localeCompare(String(a.date || ""));
+          if (cmp !== 0) return cmp;
+          if (a.sourceType !== b.sourceType) return a.sourceType === "wall" ? -1 : 1;
+          return 0;
+        });
 
         const wallEl = document.getElementById("statsPhotoWall");
         if (wallEl) {
@@ -3399,13 +3408,38 @@
         });
       }
 
+      function addLocalAudioBatch(items) {
+        if (!items || !items.length) return;
+        const firstNewIdx = localTracks.length;
+        items.forEach((f) => {
+          if (f && typeof f === "object" && f.url && f.name) {
+            localTracks.push({ name: f.name, url: f.url });
+          } else if (f) {
+            localTracks.push({ name: f.name || "未知音频", url: URL.createObjectURL(f) });
+          }
+        });
+        renderLocalTracks(firstNewIdx);
+        showToast(`已批量导入 ${items.length} 首本地音乐`);
+      }
+
+      // 供安卓原生 Intent.EXTRA_ALLOW_MULTIPLE 回调批量传入 [{ name, url }]
+      window.onNativeAudioPicked = function (tracksOrJson) {
+        try {
+          const list = typeof tracksOrJson === "string" ? JSON.parse(tracksOrJson) : tracksOrJson;
+          if (Array.isArray(list) && list.length) addLocalAudioBatch(list);
+        } catch (e) {}
+      };
+
       if (localAudioInput) {
+        localAudioInput.addEventListener("click", (e) => {
+          if (window.AndroidBridge && typeof window.AndroidBridge.pickMultipleAudio === "function") {
+            e.preventDefault();
+            window.AndroidBridge.pickMultipleAudio(true);
+          }
+        });
         localAudioInput.addEventListener("change", (e) => {
           const files = Array.from(e.target.files || []);
-          if (!files.length) return;
-          const firstNewIdx = localTracks.length;
-          files.forEach((f) => { localTracks.push({ name: f.name, url: URL.createObjectURL(f) }); });
-          renderLocalTracks(firstNewIdx);
+          if (files.length) addLocalAudioBatch(files);
           localAudioInput.value = "";
         });
       }
@@ -3700,7 +3734,7 @@
           wallCroppedCount++;
           processNextWallCrop();
         } else if (cropMode === "diary") {
-          pendingDiaryImages.push(resultDataUrl);
+          pendingDiaryImages.unshift(resultDataUrl);
           renderThumbStrip("diaryThumbStrip", pendingDiaryImages, function onDelThumb(idx) {
             pendingDiaryImages.splice(idx, 1);
             renderThumbStrip("diaryThumbStrip", pendingDiaryImages, onDelThumb);
@@ -3841,8 +3875,31 @@
       document.getElementById("btnTriggerSos2").addEventListener("click", () => sosModal.classList.add("open"));
       document.getElementById("btnCloseSos").addEventListener("click", () => sosModal.classList.remove("open"));
 
-      function dl(name, content, type, withBom = false) {
+      async function dl(name, content, type, withBom = false) {
         const payload = withBom ? ("\uFEFF" + content) : content;
+        if (window.AndroidBridge && typeof window.AndroidBridge.saveToDownloads === "function") {
+          try {
+            window.AndroidBridge.saveToDownloads(name, payload, type);
+            showToast(`已保存到手机「下载」目录：${name}`);
+            return true;
+          } catch (e) {}
+        }
+        if (typeof window.showSaveFilePicker === "function") {
+          try {
+            const ext = name.includes(".") ? "." + name.split(".").pop() : ".json";
+            const handle = await window.showSaveFilePicker({
+              suggestedName: name,
+              types: [{ description: "备份文件", accept: { [type.split(";")[0]]: [ext] } }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(payload);
+            await writable.close();
+            showToast(`已成功保存到指定目录：${name}`);
+            return true;
+          } catch (err) {
+            if (err && err.name === "AbortError") return false;
+          }
+        }
         const blob = new Blob([payload], { type });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -3853,6 +3910,7 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1500);
+        return true;
       }
 
       function applyImportedBackup(rawText) {
