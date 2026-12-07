@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v8.1 · 个人情绪日记与疗愈空间</title>
-  <!-- 海报渲染库改为本地文件，彻底摆脱对 CDN 的依赖（WebView 断网/被拦截也能生成海报） -->
+  <title>心语 MoodNote v10.3 · 个人情绪日记与疗愈空间</title>
+  <!-- 海报渲染库本地化，彻底摆脱网络依赖 -->
   <script src="html2canvas.min.js"></script>
   <style>
     :root {
@@ -1550,12 +1550,15 @@
             </div>
 
             <div style="padding-top:10px; border-top:1px solid var(--border-soft);">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
                 <span class="muted">导入本地音乐（MP3/M4A/WAV）</span>
-                <label for="localAudioInput" class="btn-soft" style="position:relative; overflow:hidden; display:inline-flex; align-items:center; cursor:pointer;">
-                  <span>📂 导入本地音乐</span>
-                  <input type="file" id="localAudioInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
-                </label>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button type="button" class="btn-soft" id="btnLocalPlayMode" title="切换播放模式">🔁 列表循环</button>
+                  <label for="localAudioInput" class="btn-soft" style="position:relative; overflow:hidden; display:inline-flex; align-items:center; cursor:pointer;">
+                    <span>📂 导入本地音乐</span>
+                    <input type="file" id="localAudioInput" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+                  </label>
+                </div>
               </div>
               <div id="localTrackList" style="display:flex; flex-direction:column; gap:5px;"></div>
               <audio id="localAudioPlayer" controls style="width:100%; margin-top:8px; display:none;"></audio>
@@ -1998,7 +2001,6 @@
       }
 
       let state = loadState();
-
       /* ===== Android WebView 数据同步桥（普通浏览器打开时自动跳过） =====
          设计要点：注入只改数据 + 直接重绘，绝不调用 location.reload()。
          reload 会再次触发 onPageFinished -> pushToWeb -> 注入，是 Ping-Pong 死循环的根源。
@@ -3373,32 +3375,89 @@
       });
 
       let localTracks = [];
+      let currentTrackIdx = -1;
+      const PLAY_MODES = [
+        { key: "list", label: "🔁 列表循环" },
+        { key: "single", label: "🔂 单曲循环" },
+        { key: "shuffle", label: "🔀 随机播放" }
+      ];
+      let playModeIdx = 0;
+
       const localAudioInput = document.getElementById("localAudioInput");
       const localAudioPlayer = document.getElementById("localAudioPlayer");
-      localAudioInput.addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []);
-        if (!files.length) return;
-        files.forEach((f) => { localTracks.push({ name: f.name, url: URL.createObjectURL(f) }); });
-        renderLocalTracks(localTracks.length - files.length);
-        localAudioInput.value = "";
-      });
+      const btnLocalPlayMode = document.getElementById("btnLocalPlayMode");
+
+      if (btnLocalPlayMode) {
+        btnLocalPlayMode.addEventListener("click", () => {
+          playModeIdx = (playModeIdx + 1) % PLAY_MODES.length;
+          const mode = PLAY_MODES[playModeIdx];
+          btnLocalPlayMode.textContent = mode.label;
+          if (localAudioPlayer) localAudioPlayer.loop = (mode.key === "single");
+          showToast(`播放模式已切换为：${mode.label}`);
+        });
+      }
+
+      if (localAudioInput) {
+        localAudioInput.addEventListener("change", (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          const firstNewIdx = localTracks.length;
+          files.forEach((f) => { localTracks.push({ name: f.name, url: URL.createObjectURL(f) }); });
+          renderLocalTracks(firstNewIdx);
+          localAudioInput.value = "";
+        });
+      }
 
       function renderLocalTracks(autoPlayIdx = -1) {
         const box = document.getElementById("localTrackList");
+        if (!box) return;
+        if (autoPlayIdx >= 0 && localTracks[autoPlayIdx]) {
+          currentTrackIdx = autoPlayIdx;
+        }
         box.innerHTML = localTracks.map((t, i) => `
-          <div class="track-item ${i === autoPlayIdx ? "active" : ""}" data-tidx="${i}">
+          <div class="track-item ${i === currentTrackIdx ? "active" : ""}" data-tidx="${i}">
             <span>🎵 ${esc(t.name)}</span>
-            <span class="muted">点击播放</span>
+            <span class="muted">${i === currentTrackIdx ? "正在播放" : "点击播放"}</span>
           </div>
         `).join("");
-        if (autoPlayIdx >= 0 && localTracks[autoPlayIdx]) {
+        if (autoPlayIdx >= 0 && localTracks[autoPlayIdx] && localAudioPlayer) {
+          const mode = PLAY_MODES[playModeIdx];
+          localAudioPlayer.loop = (mode.key === "single");
+          localAudioPlayer.pause();
           localAudioPlayer.src = localTracks[autoPlayIdx].url;
+          localAudioPlayer.currentTime = 0;
           localAudioPlayer.style.display = "block";
           localAudioPlayer.play().catch(() => {});
           document.getElementById("noiseStatus").textContent = `正在播放本地音乐：${localTracks[autoPlayIdx].name}`;
         }
       }
-      document.getElementById("localTrackList").addEventListener("click", (e) => {
+
+      if (localAudioPlayer) {
+        localAudioPlayer.addEventListener("ended", () => {
+          if (!localTracks.length) return;
+          const modeKey = PLAY_MODES[playModeIdx].key;
+          if (modeKey === "single") {
+            localAudioPlayer.currentTime = 0;
+            localAudioPlayer.play().catch(() => {});
+            return;
+          }
+          let nextIdx = 0;
+          if (modeKey === "shuffle") {
+            if (localTracks.length === 1) {
+              nextIdx = 0;
+            } else {
+              do {
+                nextIdx = Math.floor(Math.random() * localTracks.length);
+              } while (nextIdx === currentTrackIdx);
+            }
+          } else {
+            nextIdx = (currentTrackIdx + 1) % localTracks.length;
+          }
+          renderLocalTracks(nextIdx);
+        });
+      }
+
+      document.getElementById("localTrackList")?.addEventListener("click", (e) => {
         const item = e.target.closest("[data-tidx]");
         if (item) renderLocalTracks(Number(item.dataset.tidx));
       });
