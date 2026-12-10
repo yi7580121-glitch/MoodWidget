@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v10.7 · 个人情绪日记与疗愈空间</title>
+  <title>心语 MoodNote v10.8 · 个人情绪日记与疗愈空间</title>
   <!-- 海报渲染库本地化，彻底摆脱网络依赖 -->
   <script src="html2canvas.min.js"></script>
   <style>
@@ -335,9 +335,20 @@
       transform: scale(1.03);
     }
     .track-item {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 7px 10px; background: var(--bg-subtle); border-radius: 8px;
       font-size: 12px; cursor: pointer; border: 1px solid transparent;
+    }
+    .track-actions {
+      display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .track-move-btn {
+      padding: 3px 6px; font-size: 11px; border-radius: 6px;
+      border: 1px solid var(--border-soft); background: #FFFFFF; color: var(--text-main);
+      cursor: pointer; line-height: 1.2;
+    }
+    .track-move-btn:disabled {
+      opacity: 0.35; cursor: not-allowed;
     }
     .track-item.active {
       border-color: var(--mood-calm-border); background: var(--mood-calm-bg); color: var(--mood-calm-text); font-weight: 600;
@@ -876,11 +887,11 @@
     }
     .mag-vert-en {
       writing-mode: vertical-rl;
-      font-size: 28px;
+      font-size: 26px;
       font-weight: 800;
-      letter-spacing: 5px;
+      letter-spacing: 4px;
       color: #181818;
-      line-height: 1;
+      line-height: 1.65;
       position: absolute;
       left: 0;
       top: 18px;
@@ -1645,6 +1656,7 @@
             <button type="button" class="btn-soft" id="btnOpenBackupTextModal">📋 备份码迁移（防拦截兜底）</button>
             <button type="button" class="btn-soft" id="btnTriggerSos2">查看 12356 求助热线</button>
           </div>
+          <div class="muted" style="margin-top:8px; font-size:11.5px;">本地音乐因版权和体积限制，仅保存在本机，不支持跨设备迁移</div>
         </div>
       </section>
     </main>
@@ -2702,14 +2714,21 @@
       let pdCurrentDate = todayStr;
       let pdCurrentRef = null;
 
-      function openPhotoDiaryModal(itemOrSrc, dateStr) {
+      function openPhotoDiaryModal(itemOrSrc, dateStr, isNewUpload = false) {
         const item = typeof itemOrSrc === "string" ? { src: itemOrSrc, date: dateStr || todayStr, photoNote: "" } : (itemOrSrc || { src: "", date: todayStr, photoNote: "" });
         pdCurrentSrc = item.src || "";
-        pdCurrentDate = item.date || dateStr || todayStr;
+        pdCurrentDate = isNewUpload ? todayStr : (item.date || dateStr || todayStr);
         pdCurrentRef = item;
-        const matchedEntry = state.entries.find((x) => x.date === pdCurrentDate) ||
-                             (item.entryId ? state.entries.find((x) => x.id === item.entryId) : null);
-        const syncedNote = item.photoNote || (matchedEntry && matchedEntry.note ? matchedEntry.note : "");
+        let syncedNote = "";
+        if (!isNewUpload) {
+          if (item.sourceType === "entry") {
+            const matchedEntry = state.entries.find((x) => x.date === pdCurrentDate) ||
+                                 (item.entryId ? state.entries.find((x) => x.id === item.entryId) : null);
+            syncedNote = item.photoNote || (matchedEntry && matchedEntry.note ? matchedEntry.note : "");
+          } else {
+            syncedNote = item.photoNote || "";
+          }
+        }
         document.getElementById("pdModalImg").src = pdCurrentSrc;
         document.getElementById("pdDateInput").value = pdCurrentDate;
         document.getElementById("pdTextarea").value = syncedNote;
@@ -3444,6 +3463,24 @@
         });
       }
 
+      function resolveNativeAudioSrc(track) {
+        if (!track) return "";
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.getLocalAudioPath === "function") {
+            let nativePath = "";
+            try {
+              nativePath = window.AndroidBridge.getLocalAudioPath(track.name || "");
+            } catch (e1) {
+              nativePath = window.AndroidBridge.getLocalAudioPath();
+            }
+            if (nativePath && typeof nativePath === "string" && nativePath.trim()) {
+              return nativePath.trim();
+            }
+          }
+        } catch (e) {}
+        return track.url || "";
+      }
+
       function renderLocalTracks(autoPlayIdx = -1) {
         const box = document.getElementById("localTrackList");
         if (!box) return;
@@ -3452,15 +3489,19 @@
         }
         box.innerHTML = localTracks.map((t, i) => `
           <div class="track-item ${i === currentTrackIdx ? "active" : ""}" data-tidx="${i}">
-            <span>🎵 ${esc(t.name)}</span>
-            <span class="muted">${i === currentTrackIdx ? "正在播放" : "点击播放"}</span>
+            <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">🎵 ${esc(t.name)}</span>
+            <div class="track-actions">
+              <span class="muted" style="font-size:11px;">${i === currentTrackIdx ? "正在播放" : "点击播放"}</span>
+              <button type="button" class="track-move-btn" data-move="up" data-idx="${i}" ${i === 0 ? "disabled" : ""}>⬆️ 上移</button>
+              <button type="button" class="track-move-btn" data-move="down" data-idx="${i}" ${i === localTracks.length - 1 ? "disabled" : ""}>⬇️ 下移</button>
+            </div>
           </div>
         `).join("");
         if (autoPlayIdx >= 0 && localTracks[autoPlayIdx] && localAudioPlayer) {
           const mode = PLAY_MODES[playModeIdx];
           localAudioPlayer.loop = (mode.key === "single");
           localAudioPlayer.pause();
-          localAudioPlayer.src = localTracks[autoPlayIdx].url;
+          localAudioPlayer.src = resolveNativeAudioSrc(localTracks[autoPlayIdx]);
           localAudioPlayer.currentTime = 0;
           localAudioPlayer.style.display = "block";
           localAudioPlayer.play().catch(() => {});
@@ -3494,6 +3535,21 @@
       }
 
       document.getElementById("localTrackList")?.addEventListener("click", (e) => {
+        const moveBtn = e.target.closest(".track-move-btn");
+        if (moveBtn) {
+          e.stopPropagation();
+          const idx = Number(moveBtn.dataset.idx);
+          const dir = moveBtn.dataset.move;
+          const targetIdx = dir === "up" ? idx - 1 : idx + 1;
+          if (targetIdx < 0 || targetIdx >= localTracks.length) return;
+          const tmp = localTracks[idx];
+          localTracks[idx] = localTracks[targetIdx];
+          localTracks[targetIdx] = tmp;
+          if (currentTrackIdx === idx) currentTrackIdx = targetIdx;
+          else if (currentTrackIdx === targetIdx) currentTrackIdx = idx;
+          renderLocalTracks(-1);
+          return;
+        }
         const item = e.target.closest("[data-tidx]");
         if (item) renderLocalTracks(Number(item.dataset.tidx));
       });
@@ -3909,7 +3965,7 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        setTimeout(() => URL.revokeObjectURL(url), 3500);
         return true;
       }
 
@@ -3948,7 +4004,9 @@
       }
 
       document.getElementById("btnExportJson").addEventListener("click", () => {
-        dl(`moodnote-backup-${todayStr}.json`, JSON.stringify(state, null, 2), "application/json;charset=utf-8", false);
+        const nowJsonTs = new Date();
+        const jsonTs = `${nowJsonTs.getFullYear()}-${pad(nowJsonTs.getMonth() + 1)}-${pad(nowJsonTs.getDate())}-${pad(nowJsonTs.getHours())}-${pad(nowJsonTs.getMinutes())}-${pad(nowJsonTs.getSeconds())}`;
+        dl(`moodnote-backup-${jsonTs}.json`, JSON.stringify(state, null, 2), "application/json;charset=utf-8", false);
         showToast("已触发 JSON 备份下载（若被拦截请用备份码迁移）");
       });
 
@@ -4007,7 +4065,9 @@ ${itemsHtml}
   </main>
 </body>
 </html>`;
-        dl(`心语备忘录-${todayStr}.html`, htmlDoc, "text/html;charset=utf-8", false);
+        const nowHtmlTs = new Date();
+        const htmlTs = `${nowHtmlTs.getFullYear()}-${pad(nowHtmlTs.getMonth() + 1)}-${pad(nowHtmlTs.getDate())}-${pad(nowHtmlTs.getHours())}-${pad(nowHtmlTs.getMinutes())}-${pad(nowHtmlTs.getSeconds())}`;
+        dl(`心语备忘录-${htmlTs}.html`, htmlDoc, "text/html;charset=utf-8", false);
         showToast("已导出极简纯白备忘录 (.html)");
       });
 
@@ -5568,6 +5628,27 @@ ${itemsHtml}
         window.visualViewport.addEventListener("resize", syncNavOffset);
         window.visualViewport.addEventListener("scroll", syncNavOffset);
       })();
+
+      // 安卓系统返回键兼容：优先关闭弹窗，其次返回首页，最后交由原生端退出
+      window.handleAndroidBackPress = function() {
+        // 1. 检查所有弹窗（海报预览、写日记、编辑资料、SOS等）
+        const openModals = document.querySelectorAll('.modal-backdrop.open, .lightbox-backdrop.open, .pd-backdrop.open, .poster-glass-backdrop.open, .memo-drawer.open');
+        if (openModals.length > 0) {
+          openModals.forEach(modal => modal.classList.remove('open'));
+          return true;
+        }
+
+        // 2. 检查当前是否在底部的其他 Tab 页（比如趋势日记、咨询、我的）
+        const activeTab = document.querySelector('.tab-panel.active');
+        if (activeTab && activeTab.id !== 'panel-home') {
+          const homeBtn = document.querySelector('.nav-item[data-tab="home"]');
+          if (homeBtn) homeBtn.click();
+          return true;
+        }
+
+        // 3. 既没有弹窗，又在首页，返回 false，让原生端正常退出 App
+        return false;
+      };
 
   </script>
 </body>

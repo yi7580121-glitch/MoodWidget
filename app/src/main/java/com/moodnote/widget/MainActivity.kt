@@ -354,6 +354,48 @@ class MainActivity : Activity() {
         else callback.onReceiveValue(list.toTypedArray())
     }
 
+    /**
+     * 返回键交给网页决定，避免「一按返回就直接退出 App」。
+     *
+     * 网页里的 window.handleAndroidBackPress() 会做三级处理：
+     *   1. 有弹窗（海报 / 写日记 / 编辑资料…）先关弹窗 -> true
+     *   2. 不在首页先切回首页 -> true
+     *   3. 已经在首页、没有任何可退的 -> false
+     *
+     * 返回 true 时什么都不做；返回 false 才走系统默认返回（退出 App）。
+     */
+    override fun onBackPressed() {
+        val wv = webView
+        if (wv == null) {
+            exitApp()
+            return
+        }
+
+        // 包一层 IIFE + try/catch，确保任何异常都返回 "false"，不会卡住返回键
+        val js = "(function(){try{return window.handleAndroidBackPress ? String(window.handleAndroidBackPress()) : \"false\";}catch(e){return \"false\";}})()"
+
+        try {
+            wv.evaluateJavascript(js) { value ->
+                // evaluateJavascript 回调拿到的是 JSON 字面量："true" / "false" / null
+                val raw = value?.trim()?.trim('"') ?: "false"
+                if (!raw.equals("true", ignoreCase = true)) {
+                    exitApp()
+                }
+            }
+        } catch (e: Exception) {
+            exitApp()
+        }
+    }
+
+    /** 真正退出：交给系统默认返回行为（内部会 finish 当前 Activity）。 */
+    private fun exitApp() {
+        try {
+            super.onBackPressed()
+        } catch (e: Exception) {
+            finish()
+        }
+    }
+
     override fun onDestroy() {
         val callback = fileCallback
         if (callback != null) callback.onReceiveValue(null)

@@ -54,7 +54,8 @@ object MoodStorage {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
-    private fun todayKey(): String =
+    /** 当前系统日期 yyyy-MM-dd。跨天校验的唯一基准。 */
+    fun todayKey(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
     private fun nowTime(): String =
@@ -117,24 +118,78 @@ object MoodStorage {
         return array.toString()
     }
 
-    /** 今天是否已记录；返回心情 key 或 null。 */
-    fun todayMood(context: Context): String? {
+    /** 一次性读取「昨日快照」用到的日期——跨天校验基准。 */
+    fun lastRecordDate(context: Context): String {
         val p = prefs(context)
-        return if (p.getString(KEY_LAST_DATE, "") == todayKey()) {
-            p.getString(KEY_LAST_MOOD, null)
-        } else {
-            null
-        }
+        return p.getString(KEY_LAST_DATE, "") ?: ""
     }
+
+    /**
+     * 今天真正有效的一条记录。
+     *
+     * 关键点：判定「今天有没有打卡」只看 history 里是否存在 date == 今天 的条目，
+     * 而不是只看 last_date 快照。因为 last_date / last_mood / last_time 这三项
+     * 可能被网页回写（JSBridge.onWebMoodSaved）单独改掉，出现「日期是今天、
+     * 心情和时间却是昨天」的不一致状态——这正是跨天后卡片不重置的根因。
+     *
+     * @return 今天的最新一条记录；今天没有记录时返回 null。
+     */
+    fun todayRecord(context: Context): TodayRecord? {
+        val today = todayKey()
+        var mood = ""
+        var time = ""
+
+        history(context).forEach { item ->
+            val parts = item.split("|")
+            if (parts.size >= 3 && parts[0] == today && parts[1] in Moods.ALL) {
+                // 同一天可能有多条（HH:mm 字典序即时间序），只取最晚的一条
+                if (mood.isEmpty() || parts[2] >= time) {
+                    mood = parts[1]
+                    time = parts[2]
+                }
+            }
+        }
+
+        if (mood.isEmpty()) return null
+        return TodayRecord(mood, time)
+    }
+
+    /**
+     * 跨天自愈：lastRecordDate 与系统今天不一致（或与 history 冲突）时，
+     * 清掉过期的「今日快照」，让卡片强制回到「未打卡」。
+     * history 与累计次数保持不动，历史记录不会丢。
+     *
+     * @return true 表示确实检测到跨天并做了重置。
+     */
+    fun resetIfCrossDay(context: Context): Boolean {
+        val p = prefs(context)
+        val lastDate = p.getString(KEY_LAST_DATE, "") ?: ""
+        if (lastDate.isEmpty()) return false
+
+        val today = todayKey()
+        // 日期是今天、且 history 里确实有今天的记录 -> 数据一致，不动
+        if (lastDate == today && todayRecord(context) != null) return false
+
+        p.edit()
+            .remove(KEY_LAST_DATE)
+            .remove(KEY_LAST_MOOD)
+            .remove(KEY_LAST_TIME)
+            .apply()
+        return true
+    }
+
+    /** 今天是否已记录；返回心情 key 或 null。 */
+    fun todayMood(context: Context): String? = todayRecord(context)?.mood
 
     /** 卡片上的状态文字，给用户即时反馈，不依赖 Toast。 */
     fun statusText(context: Context): String {
-        val mood = todayMood(context) ?: return "点一下心情按钮即可保存 · 不打开页面"
-        val p = prefs(context)
-        val time = p.getString(KEY_LAST_TIME, "") ?: ""
-        return "今日已记录 ${time} · ${Moods.label(mood)} ${Moods.emoji(mood)}"
+        val record = todayRecord(context) ?: return "点下方图标记录今天"
+        return "今日已记录 ${record.time} · ${Moods.label(record.mood)} ${Moods.emoji(record.mood)}"
     }
 
     fun history(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_HISTORY, emptySet()) ?: emptySet()
 }
+
+/** 今天的一条心情记录（mood 为心情 key，time 为 HH:mm）。 */
+data class TodayRecord(val mood: String, val time: String)
