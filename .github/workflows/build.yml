@@ -41,6 +41,19 @@ jobs:
           grep -aE '^e: |error:|FAILED|What went wrong|Caused by:' build.log | head -80 >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+          # 同时把错误打成 check-run 注解：没有 UI、也拿不到日志下载权限时，
+          # 可以直接通过 REST /check-runs/{id}/annotations 读到具体报错。
+          grep -aE '^e: |error:|What went wrong|Caused by:' build.log \
+            | head -20 \
+            | sed 's/%/%25/g; s/\r//g' \
+            | while IFS= read -r line; do
+                echo "::error::${line:0:900}"
+              done
+          echo "::error::=== build.log tail ==="
+          tail -45 build.log | sed 's/%/%25/g; s/\r//g' | while IFS= read -r line; do
+            echo "::error::${line:0:900}"
+          done
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
