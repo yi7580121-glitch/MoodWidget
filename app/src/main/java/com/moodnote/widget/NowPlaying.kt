@@ -1,0 +1,269 @@
+package com.moodnote.widget
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * 系统媒体控制（锁屏 / 通知栏 / 下拉控制中心）。
+ *
+ * 网页里的 <audio> 状态通过 JSBridge.updateNowPlaying(...) 传进来，这里维护一个
+ * MediaSession + MediaStyle 通知：锁屏和控制中心会显示歌名，并支持播放 / 暂停。
+ * 用户在系统界面点暂停时，回调到 Activity，再由 Activity 调网页的
+ * window.onMediaControl("pause") 真正暂停 <audio>，形成闭环。
+ */
+class NowPlaying(private val context: Context) {
+
+    private var session: MediaSession? = null
+
+    private var playing = false
+    private var title = "心语 MoodNote"
+    private var subtitle = ""
+    private var positionMs = 0L
+    private var durationMs = 0L
+
+    /** 由 MainActivity 注入：把系统指令转发给网页。 */
+    var onControl: ((String) -> Unit)? = null
+
+    private val callback = object : MediaSession.Callback() {
+        override fun onPlay() {
+            dispatch("play")
+        }
+
+        override fun onPause() {
+            dispatch("pause")
+        }
+
+        override fun onStop() {
+            dispatch("stop")
+        }
+    }
+
+    init {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "音乐播放",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+                channel.setShowBadge(false)
+                manager().createNotificationChannel(channel)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /**
+     * 网页播放状态变化时调用（可能在 JS 桥线程上）。
+     * 所有与 MediaSession / 通知相关的操作都切回主线程执行。
+     */
+    fun update(
+        newTitle: String,
+        newSubtitle: String,
+        isPlaying: Boolean,
+        posMs: Long,
+        durMs: Long
+    ) {
+        title = if (newTitle.trim().isEmpty()) "心语 MoodNote" else newTitle.trim()
+        subtitle = newSubtitle
+        playing = isPlaying
+        positionMs = posMs
+        durationMs = durMs
+        runOnMain {
+            try {
+                applyState()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    fun release() {
+        runOnMain {
+            try {
+                session?.isActive = false
+                session?.release()
+            } catch (e: Exception) {
+            }
+            session = null
+            try {
+                manager().cancel(NOTIFICATION_ID)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun applyState() {
+        val s = ensureSession()
+        val metadata = MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, subtitle)
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs)
+            .build()
+        s.setMetadata(metadata)
+
+        val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        val actions = PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_STOP
+        val playbackState = PlaybackState.Builder()
+            .setActions(actions)
+            .setState(state, positionMs, if (playing) 1f else 0f)
+            .build()
+        s.setPlaybackState(playbackState)
+        s.isActive = true
+
+        postNotification()
+    }
+
+    private fun ensureSession(): MediaSession {
+        val existing = session
+        if (existing != null) return existing
+
+        val s = MediaSession(context, "MoodNote")
+        s.setCallback(callback, Handler(Looper.getMainLooper()))
+        try {
+            s.setFlags(
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+            )
+        } catch (e: Exception) {
+        }
+        s.isActive = true
+        session = s
+        return s
+    }
+
+    private fun postNotification() {
+        val s = session ?: return
+        try {
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(context, CHANNEL_ID)
+            } else {
+                Notification.Builder(context)
+            }
+
+            val action = if (playing) {
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_pause,
+                    "暂停",
+                    actionIntent(ACTION_PAUSE)
+                ).build()
+            } else {
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_play,
+                    "播放",
+                    actionIntent(ACTION_PLAY)
+                ).build()
+            }
+
+            builder.setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(subtitle)
+                .setContentIntent(openApp())
+                .setShowWhen(false)
+                .setOngoing(playing)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(action)
+                .setStyle(
+                    Notification.MediaStyle()
+                        .setMediaSession(s.sessionToken)
+                        .setShowActionsInCompactView(0)
+                )
+
+            manager().notify(NOTIFICATION_ID, builder.build())
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun actionIntent(action: String): PendingIntent {
+        val intent = Intent(context, MediaActionReceiver::class.java)
+        intent.action = action
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags = flags or PendingIntent.FLAG_IMMUTABLE
+        }
+        return PendingIntent.getBroadcast(context, action.hashCode(), intent, flags)
+    }
+
+    private fun openApp(): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags = flags or PendingIntent.FLAG_IMMUTABLE
+        }
+        return PendingIntent.getActivity(context, 7001, intent, flags)
+    }
+
+    private fun manager(): NotificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            Handler(Looper.getMainLooper()).post { block() }
+        }
+    }
+
+    /** 收到系统指令后回到主线程再回调给网页。 */
+    private fun dispatch(action: String) {
+        runOnMain {
+            try {
+                onControl?.invoke(action)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_PLAY = "com.moodnote.widget.MEDIA_PLAY"
+        const val ACTION_PAUSE = "com.moodnote.widget.MEDIA_PAUSE"
+        private const val CHANNEL_ID = "moodnote_media"
+        private const val NOTIFICATION_ID = 2026
+
+        @Volatile
+        private var active: NowPlaying? = null
+
+        fun bind(instance: NowPlaying) {
+            active = instance
+        }
+
+        fun unbind(instance: NowPlaying) {
+            if (active === instance) active = null
+        }
+
+        /** 供 MediaActionReceiver 使用：通知栏按钮 / 锁屏按钮被点击时转发。 */
+        fun dispatchFromSystem(action: String) {
+            val instance = active ?: return
+            instance.dispatch(action)
+        }
+    }
+}
+
+/** 通知栏 / 锁屏上的播放暂停按钮会发广播到这里。 */
+class MediaActionReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        val mapped = when (action) {
+            NowPlaying.ACTION_PLAY -> "play"
+            NowPlaying.ACTION_PAUSE -> "pause"
+            else -> "stop"
+        }
+        NowPlaying.dispatchFromSystem(mapped)
+    }
+}

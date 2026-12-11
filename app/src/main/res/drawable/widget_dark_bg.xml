@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色半透明「磨砂」卡面：圆角 + 极细白色高光描边，适配深色壁纸 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="22dp" />
+    <solid android:color="#B81A1A1F" />
+    <stroke
+        android:width="1dp"
+        android:color="#26FFFFFF" />
+</shape>

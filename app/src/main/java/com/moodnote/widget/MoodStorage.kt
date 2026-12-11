@@ -1,6 +1,11 @@
 package com.moodnote.widget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,6 +54,8 @@ object MoodStorage {
     private const val KEY_LAST_TIME = "last_time"
     private const val KEY_TOTAL = "total_clicks"
     private const val KEY_HISTORY = "history"
+    private const val KEY_LAST_NOTE = "last_note"
+    private const val KEY_LAST_THUMB = "last_thumb"
     private const val MAX_HISTORY = 500
 
     private fun prefs(context: Context) =
@@ -189,6 +196,73 @@ object MoodStorage {
 
     fun history(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_HISTORY, emptySet()) ?: emptySet()
+
+    // ===== 以下是给桌面小组件用的「最新日记」缓存 =====
+
+    /**
+     * 网页保存日记后回写：历史记录 + 最新一条的文字与缩略图。
+     * 缩略图在网页端已经缩到 200px，这里再存成 jpg，避免大图占内存与跨进程传输超限。
+     */
+    fun saveDiaryPreview(context: Context, date: String, mood: String, note: String, imageDataUrl: String) {
+        if (mood.isNotEmpty()) {
+            saveFromWeb(context, date, mood)
+        }
+        val p = prefs(context)
+        val editor = p.edit()
+        if (note.isNotEmpty()) editor.putString(KEY_LAST_NOTE, note)
+        val thumb = saveThumb(context, imageDataUrl)
+        if (thumb.isNotEmpty()) editor.putString(KEY_LAST_THUMB, thumb)
+        editor.apply()
+    }
+
+    /** 最新一条日记的文字（可能为空）。 */
+    fun lastNote(context: Context): String = prefs(context).getString(KEY_LAST_NOTE, "") ?: ""
+
+    /** 缩略图的本地文件路径；不存在时返回空字符串。 */
+    fun lastThumbPath(context: Context): String {
+        val path = prefs(context).getString(KEY_LAST_THUMB, "") ?: ""
+        if (path.isEmpty()) return ""
+        val file = File(path)
+        return if (file.exists() && file.length() > 0) path else ""
+    }
+
+    /** 历史里出现过记录的天数（按日期去重），用于「已记录 X 天」。 */
+    fun recordedDays(context: Context): Int {
+        val dates = HashSet<String>()
+        history(context).forEach { item ->
+            val parts = item.split("|")
+            if (parts.size >= 3 && parts[0].isNotEmpty()) dates.add(parts[0])
+        }
+        return dates.size
+    }
+
+    /** 把网页传来的 dataURL 缩成小 jpg 存进应用私有目录。 */
+    private fun saveThumb(context: Context, dataUrl: String): String {
+        if (dataUrl.length < 64) return ""
+        val idx = dataUrl.indexOf("base64,")
+        if (idx < 0) return ""
+
+        return try {
+            val bytes = Base64.decode(dataUrl.substring(idx + 7), Base64.DEFAULT)
+            val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
+            val max = 220
+            val scale = minOf(max.toFloat() / source.width, max.toFloat() / source.height, 1f)
+            val width = (source.width * scale).toInt().coerceAtLeast(1)
+            val height = (source.height * scale).toInt().coerceAtLeast(1)
+            val small = Bitmap.createScaledBitmap(source, width, height, true)
+
+            val file = File(context.filesDir, "widget_thumb.jpg")
+            val out = FileOutputStream(file)
+            small.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            out.close()
+
+            if (small !== source) small.recycle()
+            source.recycle()
+            file.absolutePath
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }
 
 /** 今天的一条心情记录（mood 为心情 key，time 为 HH:mm）。 */

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 媒体通知的小图标（白色音符剪影） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10,4h2v11h-2z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4h8v2h-8z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,14h5v4h-5z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15,14h5v4h-5z" />
+</vector>

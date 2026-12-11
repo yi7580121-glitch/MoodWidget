@@ -3,6 +3,7 @@ package com.moodnote.widget
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.ColorDrawable
@@ -13,6 +14,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -42,6 +44,9 @@ class MainActivity : Activity() {
     private var webView: WebView? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
+    /** 锁屏 / 通知栏媒体控制。 */
+    private var nowPlaying: NowPlaying? = null
+
     /** 原生正在向网页注入数据；此期间忽略网页回写，避免双向循环。 */
     @Volatile
     private var isUpdatingFromNative = false
@@ -60,6 +65,13 @@ class MainActivity : Activity() {
         root.addView(wv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
         webView = wv
+
+        // 硬件加速：新版页面大量使用 backdrop-filter 毛玻璃与弹簧动画，
+        // 走软件层会明显掉帧，这里把合成交给 GPU。
+        wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+        // 系统媒体控制（锁屏 / 通知栏 / 控制中心）
+        setupNowPlaying()
 
         val settings = wv.settings
         settings.javaScriptEnabled = true
@@ -155,9 +167,90 @@ class MainActivity : Activity() {
         if (isUpdatingFromNative) return
         try {
             MoodStorage.saveFromWeb(applicationContext, date, mood)
-            MoodWidgetProvider.refreshAll(applicationContext)
+            WidgetSupport.refreshAll(applicationContext)
         } catch (e: Exception) {
             // 忽略非法参数，避免网页脚本崩溃
+        }
+    }
+
+    /**
+     * 网页 -> 原生：同步「最新一条日记」给桌面小组件。
+     *
+     * @param date         日记日期 yyyy-MM-dd
+     * @param mood         心情 key（joy/calm/...，可为空）
+     * @param note         日记正文（网页已截断到 200 字）
+     * @param imageDataUrl 第一张配图缩略图的 dataURL（无图时为空字符串）
+     */
+    @JavascriptInterface
+    fun onDiarySync(date: String, mood: String, note: String, imageDataUrl: String) {
+        try {
+            if (isUpdatingFromNative) return
+            MoodStorage.saveDiaryPreview(applicationContext, date, mood, note, imageDataUrl)
+            WidgetSupport.refreshAll(applicationContext)
+        } catch (e: Exception) {
+        }
+    }
+
+    /**
+     * 网页 -> 原生：同步音频播放状态，驱动锁屏 / 通知栏的媒体控制卡片。
+     */
+    @JavascriptInterface
+    fun updateNowPlaying(
+        title: String,
+        subtitle: String,
+        playing: Boolean,
+        positionMs: Int,
+        durationMs: Int
+    ) {
+        try {
+            nowPlaying?.update(title, subtitle, playing, positionMs.toLong(), durationMs.toLong())
+            if (playing) requestNotificationPermissionIfNeeded()
+        } catch (e: Exception) {
+        }
+    }
+
+    /** 网页 -> 原生：停止播放并撤掉媒体通知。 */
+    @JavascriptInterface
+    fun clearNowPlaying() {
+        try {
+            nowPlaying?.release()
+        } catch (e: Exception) {
+        }
+    }
+
+    /** 建立 MediaSession，并把系统界面的播放/暂停指令转回网页。 */
+    private fun setupNowPlaying() {
+        val np = NowPlaying(this)
+        np.onControl = { action ->
+            val safe = action.replace("'", "")
+            sendToWeb("window.onMediaControl && window.onMediaControl('" + safe + "');")
+        }
+        NowPlaying.bind(np)
+        nowPlaying = np
+    }
+
+    /** 在主线程安全地执行一段网页脚本。 */
+    private fun sendToWeb(script: String) {
+        runOnUiThread {
+            try {
+                webView?.evaluateJavascript(script, null)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Android 13+ 显示媒体通知需要通知权限，播放时再按需申请一次。 */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < 33) return
+        runOnUiThread {
+            try {
+                val granted = checkSelfPermission("android.permission.POST_NOTIFICATIONS") ==
+                    PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), REQ_NOTIFY)
+                }
+            } catch (e: Exception) {
+            }
         }
     }
 
@@ -401,6 +494,13 @@ class MainActivity : Activity() {
         if (callback != null) callback.onReceiveValue(null)
         fileCallback = null
 
+        val np = nowPlaying
+        if (np != null) {
+            NowPlaying.unbind(np)
+            np.release()
+        }
+        nowPlaying = null
+
         val wv = webView
         if (wv != null) wv.destroy()
         webView = null
@@ -410,5 +510,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_FILE_CHOOSER = 1001
         private const val REQ_STORAGE = 1002
+        private const val REQ_NOTIFY = 1003
     }
 }

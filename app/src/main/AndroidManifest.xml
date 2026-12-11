@@ -9,11 +9,9 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
-    <!--
-      两种入口：
-      1. 桌面 Widget：心情按钮只保存数据 + 刷新卡片，不打开页面；点卡片空白处进入 MainActivity。
-      2. MainActivity：全屏 WebView 加载 assets/index.html（v5.5 完整功能）。
-    -->
+    <!-- Android 13+ 显示「正在播放」媒体通知需要通知权限，播放时按需申请 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -34,23 +32,55 @@
             </intent-filter>
         </activity>
 
+        <!-- ===== 备选一：极简留白（超大时间 + 日期 + 点我记录） ===== -->
         <receiver
-            android:name=".MoodWidgetProvider"
+            android:name=".MinimalWidgetProvider"
             android:exported="false">
-
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.moodnote.widget.ACTION_MOOD" />
-                <!-- 跨天 / 改时间 / 换时区时刷新卡片日期 -->
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
-
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/appwidget_info" />
+                android:resource="@xml/widget_minimal_info" />
         </receiver>
+
+        <!-- ===== 备选二：回忆预览（最新日记 + 缩略图） ===== -->
+        <receiver
+            android:name=".MemoryWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_memory_info" />
+        </receiver>
+
+        <!-- ===== 备选三：状态面板（已记录 X 天） ===== -->
+        <receiver
+            android:name=".DashboardWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dashboard_info" />
+        </receiver>
+
+        <!-- 通知栏 / 锁屏上的播放暂停按钮 -->
+        <receiver
+            android:name=".MediaActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
