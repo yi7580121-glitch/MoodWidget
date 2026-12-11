@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v14.9 · 极简个人日记本</title>
-  <!-- 海报渲染库本地化，彻底摆脱网络依赖 -->
+  <title>心语 MoodNote v15.9 · 极简个人日记本</title>
   <script src="html2canvas.min.js"></script>
   <style>
     :root {
@@ -1280,8 +1279,9 @@
     <article class="letter-paper-sheet">
       <h2 class="letter-paper-recipient" id="readLetterTitle">致：未来的自己</h2>
       <div class="letter-paper-body" id="readLetterBody"></div>
-      <footer class="letter-paper-footer">
+      <footer class="letter-paper-footer" style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
         <div class="letter-paper-signature" id="readLetterMeta"></div>
+        <button type="button" class="btn-soft" id="btnDeleteReadLetter" style="color:var(--danger-text); border-color:rgba(220,38,38,0.25); font-size:12px; padding:6px 14px;">🗑️ 删除此信</button>
       </footer>
     </article>
   </div>
@@ -1653,6 +1653,81 @@
         }
       }
 
+      // v16.0：桌面小组件同步。
+      // 关键：date / mood / note / images / image 全部取自同一个 target 记录，
+      // 一次性推送给原生，杜绝「12 号的文字 + 11 号的照片」这种跨记录拼接。
+      function notifyNativeWidgetSync(latestEntry) {
+        try {
+          const bridge = window.AndroidBridge;
+          if (!bridge || typeof bridge.syncWidgetData !== "function") return;
+          const sorted = [...state.entries].sort((a, b) => {
+            const d = String(b.date || "").localeCompare(String(a.date || ""));
+            return d !== 0 ? d : String(b.id || "").localeCompare(String(a.id || ""));
+          });
+          const target = latestEntry || sorted[0] || null;
+          const date = target ? String(target.date || todayStr) : todayStr;
+          const mood = target ? String(target.mood || "") : "";
+          const note = target ? String(stripInvisibleChars(target.note || "")).trim().slice(0, 200) : "";
+          const images = target && Array.isArray(target.imageIds) ? target.imageIds.slice() : [];
+
+          function send(imageDataUrl) {
+            const payload = JSON.stringify({
+              id: target ? String(target.id || "") : "",
+              date: date,
+              mood: mood,
+              note: note,
+              images: images,
+              image: imageDataUrl || "",
+              updatedAt: Date.now()
+            });
+            bridge.syncWidgetData(payload);
+          }
+
+          // 这条记录没有图片：明确推送空 image，原生会删掉旧图并 GONE 掉 ImageView
+          if (!images.length) {
+            send("");
+            return;
+          }
+
+          let tries = 0;
+          function attempt() {
+            // 图片可能还在从 IndexedDB 恢复中；先不推，避免把「还没加载」误判为「没图」
+            const src = getImgSrc(images[0]);
+            if (!src && tries++ < 3) {
+              setTimeout(attempt, 120);
+              return;
+            }
+            if (!src) {
+              send("");
+              return;
+            }
+            try {
+              const im = new Image();
+              im.onload = function () {
+                try {
+                  const max = 512;
+                  const scale = Math.min(max / im.width, max / im.height, 1);
+                  const c = document.createElement("canvas");
+                  c.width = Math.max(1, Math.round(im.width * scale));
+                  c.height = Math.max(1, Math.round(im.height * scale));
+                  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+                  send(c.toDataURL("image/jpeg", 0.86));
+                } catch (e) {
+                  send("");
+                }
+              };
+              im.onerror = function () { send(""); };
+              im.src = src;
+            } catch (e) {
+              send("");
+            }
+          }
+          attempt();
+        } catch (e) {
+          console.warn("notifyNativeWidgetSync error:", e);
+        }
+      }
+
       async function initImagesFromDB() {
         try {
           const db = await openImageDb();
@@ -1779,6 +1854,7 @@
       let selectedTags = new Set();
       let pendingDiaryImages = [];
       let loadedOriginalNote = "";
+      let memoEditorMode = "append"; // "append" (右上角写日记: 空白输入+追加) | "edit" (点击历史记录: 带出旧文字修改)
       const entryDateInput = document.getElementById("entryDate");
       entryDateInput.value = todayStr;
 
@@ -1804,18 +1880,27 @@
         });
       }
 
-      function loadDateIntoForm(dateStr) {
+      function loadDateIntoForm(dateStr, mode = "append") {
+        memoEditorMode = mode === "edit" ? "edit" : "append";
         entryDateInput.value = dateStr;
         const found = state.entries.find((x) => x.date === dateStr);
+        const noteEl = document.getElementById("entryNote");
         if (found) {
           selectedTags = new Set(found.tags || []);
           loadedOriginalNote = stripInvisibleChars(found.note || "").trim();
-          document.getElementById("entryNote").value = loadedOriginalNote;
+          if (memoEditorMode === "edit") {
+            noteEl.value = loadedOriginalNote;
+            noteEl.placeholder = "修改日记内容或补充新记录...";
+          } else {
+            noteEl.value = "";
+            noteEl.placeholder = "写下要追加的新内容，保存时会自动带时间戳拼在原有日记后...";
+          }
           pendingDiaryImages = [];
         } else {
           selectedTags = new Set();
           loadedOriginalNote = "";
-          document.getElementById("entryNote").value = "";
+          noteEl.value = "";
+          noteEl.placeholder = "记下此刻的想法或小事...";
           pendingDiaryImages = [];
         }
         renderThumbStrip("diaryThumbStrip", pendingDiaryImages, function onDelThumb(idx) {
@@ -1827,7 +1912,7 @@
       }
 
       entryDateInput.addEventListener("change", () => {
-        if (entryDateInput.value) loadDateIntoForm(entryDateInput.value);
+        if (entryDateInput.value) loadDateIntoForm(entryDateInput.value, "append");
       });
 
       document.getElementById("tagSelector").addEventListener("click", (e) => {
@@ -1843,19 +1928,25 @@
         e.currentTarget.classList.toggle("active");
       });
 
-      // 保存日记：严格在原 note 后拼接 [🕒 HH:MM 追加] 与新文字，绝不覆盖旧内容
+      // 保存日记：输入框只接收本次新内容；若当天已有日记则自动带时间戳追加到末尾
       document.getElementById("btnSaveEntry").addEventListener("click", () => {
         const date = entryDateInput.value || todayStr;
-        const rawInput = stripInvisibleChars(document.getElementById("entryNote").value).trim();
+        const noteEl = document.getElementById("entryNote");
+        const rawInput = stripInvisibleChars(noteEl.value).trim();
         const hhmm = fmtTime(new Date());
         const newImgs = [...pendingDiaryImages];
 
         const existingIdx = state.entries.findIndex((x) => x.date === date);
         const existing = existingIdx >= 0 ? state.entries[existingIdx] : null;
-        const existingNote = existing ? stripInvisibleChars(existing.note || "").trim() : loadedOriginalNote;
+        const existingNote = existing ? stripInvisibleChars(existing.note || "").trim() : "";
 
-        if (!existing && !rawInput && !newImgs.length) {
-          return showToast("请写点文字或添加配图后再保存");
+        if (!rawInput && !newImgs.length) {
+          if (!existing) return showToast("请写点文字或添加配图后再保存");
+          const prevTags = JSON.stringify([...(existing.tags || [])].sort());
+          const nextTags = JSON.stringify(Array.from(selectedTags).sort());
+          if (prevTags === nextTags) {
+            return showToast("请输入要追加的新内容或添加配图");
+          }
         }
 
         let nextSegments = [];
@@ -1865,29 +1956,45 @@
         if (!existing) {
           nextSegments = [{ time: "", note: rawInput, imageIds: newImgs }];
           finalNote = rawInput;
+        } else if (memoEditorMode === "edit") {
+          // 历史记录修改模式：按用户输入更新全文，同时保留各段配图
+          const oldSegs = (Array.isArray(existing.segments) && existing.segments.length)
+            ? existing.segments.map((s) => ({ time: s.time || "", note: s.note || "", imageIds: [...(s.imageIds || [])] }))
+            : [{ time: "", note: existingNote, imageIds: [...(existing.imageIds || [])] }];
+          const lines = rawInput.split(/\r?\n/);
+          const parsed = [{ time: "", lines: [] }];
+          for (const ln of lines) {
+            const m = ln.trim().match(/^(?:🕒\s*|✏️\s*|\[)?(\d{1,2}:\d{2})\s*追加\]?$/);
+            if (m) parsed.push({ time: m[1], lines: [] });
+            else parsed[parsed.length - 1].lines.push(ln);
+          }
+          nextSegments = parsed.map((p, idx) => ({
+            time: p.time,
+            note: p.lines.join("\n").trim(),
+            imageIds: oldSegs[idx] ? [...(oldSegs[idx].imageIds || [])] : []
+          }));
+          if (oldSegs.length > nextSegments.length) {
+            const extraImgs = oldSegs.slice(nextSegments.length).reduce((a, s) => a.concat(s.imageIds || []), []);
+            if (extraImgs.length) nextSegments[nextSegments.length - 1].imageIds.push(...extraImgs);
+          }
+          if (newImgs.length) {
+            nextSegments[nextSegments.length - 1].imageIds.push(...newImgs);
+          }
+          finalNote = rawInput;
         } else {
           nextSegments = (Array.isArray(existing.segments) && existing.segments.length)
             ? existing.segments.map((s) => ({ time: s.time || "", note: s.note || "", imageIds: [...(s.imageIds || [])] }))
             : [{ time: "", note: existingNote, imageIds: [...(existing.imageIds || [])] }];
 
-          let addedText = "";
-          if (existingNote) {
-            if (rawInput && rawInput !== existingNote) {
-              addedText = rawInput.startsWith(existingNote) ? rawInput.slice(existingNote.length).trim() : rawInput;
-            }
-          } else {
-            addedText = rawInput;
-          }
-
-          const hasFirstContent = Boolean(existingNote || (nextSegments[0] && nextSegments[0].imageIds.length));
+          const hasFirstContent = Boolean(existingNote || nextSegments.some((s) => (s.note && s.note.trim()) || (s.imageIds && s.imageIds.length)));
           if (!hasFirstContent) {
-            nextSegments[0] = { time: "", note: addedText, imageIds: newImgs };
-            finalNote = addedText;
-          } else if (addedText || newImgs.length) {
-            nextSegments.push({ time: hhmm, note: addedText, imageIds: newImgs });
+            nextSegments[0] = { time: "", note: rawInput, imageIds: newImgs };
+            finalNote = rawInput;
+          } else if (rawInput || newImgs.length) {
+            nextSegments.push({ time: hhmm, note: rawInput, imageIds: newImgs });
             isAppended = true;
             const appendHeader = `🕒 ${hhmm} 追加`;
-            const appendBlock = [appendHeader, addedText].filter(Boolean).join("\n");
+            const appendBlock = [appendHeader, rawInput].filter(Boolean).join("\n");
             finalNote = existingNote ? `${existingNote}\n${appendBlock}` : appendBlock;
           } else {
             finalNote = existingNote;
@@ -1913,9 +2020,13 @@
           state.entries = prevEntries;
           return;
         }
+        noteEl.value = "";
+        pendingDiaryImages = [];
         document.getElementById("memoEditorCard").style.display = "none";
-        loadDateIntoForm(todayStr);
+        loadDateIntoForm(todayStr, "append");
         renderHome();
+        if (newImgs.length) renderWall();
+        notifyNativeWidgetSync(newEntry);
         showToast(isAppended ? `已带时间戳追加到 ${date}` : `已保存 ${date} 日记`);
       });
 
@@ -1923,7 +2034,14 @@
         const card = document.getElementById("memoEditorCard");
         const isHidden = card.style.display === "none";
         card.style.display = isHidden ? "flex" : "none";
-        if (isHidden) loadDateIntoForm(todayStr);
+        if (isHidden) {
+          loadDateIntoForm(todayStr, "append");
+          const noteEl = document.getElementById("entryNote");
+          if (noteEl) {
+            noteEl.value = "";
+            noteEl.focus();
+          }
+        }
       });
 
       let lightboxImages = [];
@@ -2035,6 +2153,7 @@
             if (entryDateInput.value === targetDate) loadDateIntoForm(todayStr);
             renderHome();
             renderWall();
+            notifyNativeWidgetSync();
             showToast(`已删除 ${targetDate} 的记录`);
           });
         });
@@ -2046,7 +2165,7 @@
             if (!targetDate) return;
             const editor = document.getElementById("memoEditorCard");
             editor.style.display = "flex";
-            loadDateIntoForm(targetDate);
+            loadDateIntoForm(targetDate, "edit");
             editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
         });
@@ -2419,11 +2538,10 @@
         document.getElementById("posterDiaryBody").textContent = text || "把今天的心情与微光，安静地放进记忆里。";
         document.getElementById("posterWeekRight").textContent = isNaN(dObj.getTime()) ? "MEMORY" : weekFull[dObj.getDay()];
         if (!window.html2canvas) return showToast("海报组件加载中，请稍候");
-        showToast("正在生成杂志风海报…");
-        window.capturePosterCard().then((dataUrl) => {
-          document.getElementById("posterPreviewImg").src = dataUrl;
+        window.html2canvas(document.getElementById("magazinePoster"), { scale: 2.5, backgroundColor: "#FFFFFF", useCORS: true }).then((canvas) => {
+          document.getElementById("posterPreviewImg").src = canvas.toDataURL("image/png");
           document.getElementById("posterModal").classList.add("open");
-        }).catch((err) => showToast("海报生成失败：" + ((err && err.message) ? err.message : "未知错误")));
+        }).catch(() => showToast("海报生成失败"));
       }
       document.getElementById("btnPdPoster").addEventListener("click", () => {
         renderPosterFromData(pdCurrentSrc, document.getElementById("pdDateInput").value || todayStr, document.getElementById("pdTextarea").value.trim());
@@ -2435,18 +2553,16 @@
         renderPosterFromData(src, document.getElementById("wallInlineDate").value || todayStr, document.getElementById("wallInlineTextarea").value.trim());
       });
       document.getElementById("btnClosePoster").addEventListener("click", () => document.getElementById("posterModal").classList.remove("open"));
-      // 保存海报：Android WebView 不认 <a download>、也拒绝 data: 导航，必须走原生 MediaStore
       document.getElementById("btnSavePosterPng").addEventListener("click", () => {
-        const dataUrl = document.getElementById("posterPreviewImg").src || "";
-        if (dataUrl.indexOf("data:image") !== 0) return showToast("海报还在生成，请稍候再点");
+        const dataUrl = document.getElementById("posterPreviewImg").src;
+        if (!dataUrl) return;
+        // WebView 不处理 <a download href="data:...">，必须走原生 MediaStore 保存
         if (window.JSBridge && typeof window.JSBridge.savePosterBase64 === "function") {
           try {
             const ok = window.JSBridge.savePosterBase64(dataUrl);
-            showToast(ok ? "✅ 已保存到相册：Pictures/MoodNote" : "保存失败，请长按海报手动保存");
-          } catch (e) {
-            showToast("保存失败，请长按海报手动保存");
-          }
-          return;
+            showToast(ok ? "✅ 海报已成功保存到相册！" : "❌ 保存失败，请重试");
+            return;
+          } catch (e) {}
         }
         const a = document.createElement("a");
         a.href = dataUrl;
@@ -2534,9 +2650,96 @@
         { key: "shuffle", label: "🔀 随机播放" }
       ];
       let playModeIdx = 0;
+      const AUDIO_STATE_KEY = "moodnote_audio_playback_v1";
       const localAudioInput = document.getElementById("localAudioInput");
-      const localAudioPlayer = document.getElementById("localAudioPlayer");
+      // 全局单例 <audio> 对象，避免页面局部重绘或重新初始化时销毁重建
+      const localAudioPlayer = (function getSingletonAudio() {
+        const domEl = document.getElementById("localAudioPlayer");
+        if (window.__moodNoteAudio instanceof HTMLAudioElement) {
+          if (domEl && domEl !== window.__moodNoteAudio && domEl.parentNode) {
+            window.__moodNoteAudio.controls = domEl.controls;
+            window.__moodNoteAudio.style.cssText = domEl.style.cssText;
+            domEl.parentNode.replaceChild(window.__moodNoteAudio, domEl);
+          }
+          return window.__moodNoteAudio;
+        }
+        window.__moodNoteAudio = domEl || new Audio();
+        return window.__moodNoteAudio;
+      })();
       const btnAudioToggle = document.getElementById("btnAudioToggle");
+
+      let userIntendedPlaying = false;
+      let pendingRestoreTime = 0;
+      let lastSavedAudioTs = 0;
+      let lastSavedAudioPos = -1;
+
+      function readSavedAudioState() {
+        if (window.__moodNoteAudioState && typeof window.__moodNoteAudioState === "object") {
+          return window.__moodNoteAudioState;
+        }
+        for (const store of [sessionStorage, localStorage]) {
+          try {
+            const raw = store.getItem(AUDIO_STATE_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object") {
+                window.__moodNoteAudioState = parsed;
+                return parsed;
+              }
+            }
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      function saveAudioPlaybackState(force = false, overridePlaying = null) {
+        const now = Date.now();
+        const curTime = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
+        if (!force && now - lastSavedAudioTs < 450 && Math.abs(curTime - lastSavedAudioPos) < 0.5) {
+          return;
+        }
+        const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
+        const isPlayingNow = overridePlaying !== null
+          ? Boolean(overridePlaying)
+          : (userIntendedPlaying || (!localAudioPlayer.paused && !localAudioPlayer.ended));
+        const payload = {
+          trackId: track ? (track.id || "") : "",
+          trackName: track ? (track.name || "") : "",
+          trackIdx: currentTrackIdx,
+          currentTime: curTime,
+          isPlaying: isPlayingNow,
+          playModeIdx: playModeIdx,
+          updatedAt: now
+        };
+        window.__moodNoteAudioState = payload;
+        lastSavedAudioTs = now;
+        lastSavedAudioPos = curTime;
+        const json = JSON.stringify(payload);
+        try { sessionStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
+        try { localStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
+      }
+
+      function applySeekTimeSafely(targetTime) {
+        if (!(targetTime > 0)) return;
+        pendingRestoreTime = targetTime;
+        const trySeek = () => {
+          if (!(pendingRestoreTime > 0)) return;
+          const dur = Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0;
+          const clamped = dur > 0 ? Math.min(pendingRestoreTime, Math.max(0, dur - 0.25)) : pendingRestoreTime;
+          try {
+            localAudioPlayer.currentTime = clamped;
+            if (Math.abs(localAudioPlayer.currentTime - clamped) < 1.0) {
+              pendingRestoreTime = 0;
+            }
+          } catch (e) {}
+        };
+        if (localAudioPlayer.readyState >= 1) {
+          trySeek();
+        } else {
+          localAudioPlayer.addEventListener("loadedmetadata", trySeek, { once: true });
+          localAudioPlayer.addEventListener("canplay", trySeek, { once: true });
+        }
+      }
 
       function resolvePlayableTrackUrl(track) {
         if (!track) return "";
@@ -2566,9 +2769,11 @@
         if (!localTracks.length) {
           box.innerHTML = '<div class="muted" style="text-align:center; padding:14px 0;">暂无音乐</div>';
           document.getElementById("playerNowTitle").textContent = "未播放任何歌曲";
+          userIntendedPlaying = false;
           localAudioPlayer.pause();
           localAudioPlayer.style.display = "none";
           syncPlayButtonState();
+          saveAudioPlaybackState(true, false);
           return;
         }
         box.innerHTML = localTracks.map((t, i) => `
@@ -2583,18 +2788,24 @@
         `).join("");
 
         if (autoPlayIdx >= 0 && localTracks[autoPlayIdx]) {
+          const nextUrl = resolvePlayableTrackUrl(localTracks[autoPlayIdx]);
           localAudioPlayer.loop = (PLAY_MODES[playModeIdx].key === "single");
-          localAudioPlayer.pause();
-          localAudioPlayer.src = resolvePlayableTrackUrl(localTracks[autoPlayIdx]);
-          localAudioPlayer.currentTime = 0;
+          if (localAudioPlayer.src !== nextUrl) {
+            localAudioPlayer.pause();
+            localAudioPlayer.src = nextUrl;
+            localAudioPlayer.currentTime = 0;
+            pendingRestoreTime = 0;
+          }
           localAudioPlayer.style.display = "block";
+          userIntendedPlaying = true;
           localAudioPlayer.play().catch(() => {});
           document.getElementById("playerNowTitle").textContent = `正在播放：${localTracks[autoPlayIdx].name}`;
           syncPlayButtonState();
+          saveAudioPlaybackState(true, true);
         }
       }
 
-      // 页面加载或切到照片墙时，从 IndexedDB 异步恢复所有音频 Blob 并生成最新 Blob URL
+      // 页面加载、从桌面小组件/后台返回或 App 重启时，从 IndexedDB 恢复歌单并恢复上次播放进度
       async function initAudioFromDB() {
         if (audioInitPromise) return audioInitPromise;
         audioInitPromise = (async () => {
@@ -2602,18 +2813,64 @@
             const rows = await dbGetAllTracks();
             if (rows.length && localTracks.length === 0) {
               localTracks = rows.map((r, idx) => {
-                const safeBlob = r.blob instanceof Blob ? r.blob : new Blob([r.blob], { type: r.type || "audio/mpeg" });
+                const safeBlob = r.blob instanceof Blob
+                  ? r.blob
+                  : (r.blob ? new Blob([r.blob], { type: r.type || "audio/mpeg" }) : null);
+                const resolvedUrl = safeBlob ? URL.createObjectURL(safeBlob) : (r.url || "");
                 return {
                   id: r.id,
                   name: r.name || "未知音频",
-                  type: safeBlob.type || r.type || "audio/mpeg",
+                  type: (safeBlob && safeBlob.type) || r.type || "audio/mpeg",
                   blob: safeBlob,
-                  url: URL.createObjectURL(safeBlob),
+                  url: resolvedUrl,
                   order: r.order ?? idx
                 };
               });
-              renderLocalTracks(-1);
             }
+
+            const saved = readSavedAudioState();
+            if (saved && typeof saved.playModeIdx === "number" && PLAY_MODES[saved.playModeIdx]) {
+              playModeIdx = saved.playModeIdx;
+              const modeBtn = document.getElementById("btnLocalPlayMode");
+              if (modeBtn) modeBtn.textContent = PLAY_MODES[playModeIdx].label;
+              localAudioPlayer.loop = (PLAY_MODES[playModeIdx].key === "single");
+            }
+
+            if (localTracks.length && saved) {
+              let matchedIdx = -1;
+              if (saved.trackId) {
+                matchedIdx = localTracks.findIndex((t) => t.id === saved.trackId);
+              }
+              if (matchedIdx < 0 && saved.trackName) {
+                matchedIdx = localTracks.findIndex((t) => t.name === saved.trackName);
+              }
+              if (matchedIdx < 0 && typeof saved.trackIdx === "number" && saved.trackIdx >= 0 && saved.trackIdx < localTracks.length) {
+                matchedIdx = saved.trackIdx;
+              }
+              if (matchedIdx >= 0) {
+                currentTrackIdx = matchedIdx;
+                const track = localTracks[matchedIdx];
+                const trackUrl = resolvePlayableTrackUrl(track);
+                // 若单例 audio 尚未加载或 src 不一致，才重新挂载并恢复进度，避免打断正在播放的音频
+                if (!localAudioPlayer.src || (trackUrl && localAudioPlayer.src !== trackUrl && !localAudioPlayer.src.endsWith(trackUrl))) {
+                  localAudioPlayer.src = trackUrl;
+                  if (saved.currentTime > 0) {
+                    applySeekTimeSafely(saved.currentTime);
+                  }
+                } else if (localAudioPlayer.currentTime === 0 && saved.currentTime > 0) {
+                  applySeekTimeSafely(saved.currentTime);
+                }
+                localAudioPlayer.style.display = "block";
+                const titleEl = document.getElementById("playerNowTitle");
+                if (titleEl) titleEl.textContent = `正在播放：${track.name}`;
+                if (saved.isPlaying) {
+                  userIntendedPlaying = true;
+                  localAudioPlayer.play().catch(() => {});
+                }
+              }
+            }
+            renderLocalTracks(-1);
+            syncPlayButtonState();
           } catch (err) {
             console.warn("initAudioFromDB error:", err);
           }
@@ -2627,12 +2884,11 @@
         const firstNewIdx = localTracks.length;
         for (const f of files) {
           if (f && typeof f === "object" && f.url && f.name && !f.size) {
-            localTracks.push({
-              id: "t_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-              name: f.name,
-              url: f.url,
-              order: localTracks.length
-            });
+            const id = "t_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+            const order = localTracks.length;
+            const trackRec = { id, name: f.name, type: f.type || "audio/mpeg", url: f.url, order };
+            await dbPutTrack(trackRec);
+            localTracks.push(trackRec);
           } else if (f) {
             const id = "t_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
             const order = localTracks.length;
@@ -2680,6 +2936,7 @@
           if (currentTrackIdx === idx) currentTrackIdx = targetIdx;
           else if (currentTrackIdx === targetIdx) currentTrackIdx = idx;
           await dbSyncOrders();
+          saveAudioPlaybackState(true);
           renderLocalTracks(-1);
           return;
         }
@@ -2697,6 +2954,7 @@
           if (currentTrackIdx === idx) currentTrackIdx = localTracks.length ? 0 : -1;
           else if (currentTrackIdx > idx) currentTrackIdx--;
           await dbSyncOrders();
+          saveAudioPlaybackState(true);
           renderLocalTracks(-1);
           showToast("已从列表与本地数据库删除");
           return;
@@ -2710,6 +2968,7 @@
         const mode = PLAY_MODES[playModeIdx];
         e.currentTarget.textContent = mode.label;
         localAudioPlayer.loop = (mode.key === "single");
+        saveAudioPlaybackState(true);
         showToast(`播放模式：${mode.label}`);
       });
 
@@ -2730,17 +2989,127 @@
       btnAudioToggle.addEventListener("click", () => {
         if (!localTracks.length) return showToast("请先导入本地音乐");
         if (currentTrackIdx < 0) { renderLocalTracks(0); return; }
-        if (localAudioPlayer.paused) localAudioPlayer.play().catch(() => {});
-        else localAudioPlayer.pause();
+        if (localAudioPlayer.paused) {
+          if (!localAudioPlayer.src && localTracks[currentTrackIdx]) {
+            localAudioPlayer.src = resolvePlayableTrackUrl(localTracks[currentTrackIdx]);
+          }
+          const saved = readSavedAudioState();
+          if (localAudioPlayer.currentTime === 0 && (pendingRestoreTime > 0 || (saved && saved.currentTime > 0))) {
+            applySeekTimeSafely(pendingRestoreTime > 0 ? pendingRestoreTime : saved.currentTime);
+          }
+          userIntendedPlaying = true;
+          localAudioPlayer.play().catch(() => {});
+        } else {
+          userIntendedPlaying = false;
+          localAudioPlayer.pause();
+        }
         syncPlayButtonState();
+        saveAudioPlaybackState(true, userIntendedPlaying);
       });
-      localAudioPlayer.addEventListener("play", syncPlayButtonState);
-      localAudioPlayer.addEventListener("pause", syncPlayButtonState);
-      localAudioPlayer.addEventListener("ended", () => {
-        if (!localTracks.length) return;
-        if (PLAY_MODES[playModeIdx].key === "single") { localAudioPlayer.currentTime = 0; localAudioPlayer.play().catch(() => {}); return; }
-        playRelative(1);
+
+      if (!localAudioPlayer.__moodBound) {
+        localAudioPlayer.__moodBound = true;
+        localAudioPlayer.addEventListener("timeupdate", () => {
+          saveAudioPlaybackState(false);
+        });
+        localAudioPlayer.addEventListener("seeked", () => {
+          saveAudioPlaybackState(true);
+        });
+        localAudioPlayer.addEventListener("play", () => {
+          userIntendedPlaying = true;
+          if (pendingRestoreTime > 0 && localAudioPlayer.currentTime < 1) {
+            applySeekTimeSafely(pendingRestoreTime);
+          }
+          syncPlayButtonState();
+          saveAudioPlaybackState(true, true);
+        });
+        localAudioPlayer.addEventListener("pause", () => {
+          // 若是切到后台导致的系统暂停，保留 userIntendedPlaying 以便回到前台自动续播
+          if (!document.hidden) {
+            userIntendedPlaying = false;
+          }
+          syncPlayButtonState();
+          saveAudioPlaybackState(true, userIntendedPlaying);
+        });
+        localAudioPlayer.addEventListener("ended", () => {
+          if (!localTracks.length) return;
+          if (PLAY_MODES[playModeIdx].key === "single") {
+            localAudioPlayer.currentTime = 0;
+            userIntendedPlaying = true;
+            localAudioPlayer.play().catch(() => {});
+            return;
+          }
+          playRelative(1);
+        });
+      }
+
+      function handleAudioLifecycleResume() {
+        if (!localTracks.length || currentTrackIdx < 0) return;
+        const saved = readSavedAudioState();
+        if (localAudioPlayer.currentTime === 0 && saved && saved.currentTime > 0) {
+          applySeekTimeSafely(saved.currentTime);
+        }
+        if ((userIntendedPlaying || (saved && saved.isPlaying)) && localAudioPlayer.paused) {
+          localAudioPlayer.play().catch(() => {});
+        }
+        syncPlayButtonState();
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+          saveAudioPlaybackState(true, userIntendedPlaying || !localAudioPlayer.paused);
+        } else if (document.visibilityState === "visible") {
+          handleAudioLifecycleResume();
+        }
       });
+      window.addEventListener("pagehide", () => {
+        saveAudioPlaybackState(true, userIntendedPlaying || !localAudioPlayer.paused);
+      });
+      window.addEventListener("beforeunload", () => {
+        saveAudioPlaybackState(true, userIntendedPlaying || !localAudioPlayer.paused);
+      });
+      window.addEventListener("pageshow", handleAudioLifecycleResume);
+
+      window.handleNativeMediaAction = function (action) {
+        const act = String(action || "").trim().toLowerCase();
+        if (!localTracks.length) return showToast("请先导入本地音乐");
+        if (act === "next") {
+          playRelative(1);
+          return;
+        }
+        if (act === "prev") {
+          playRelative(-1);
+          return;
+        }
+        if (act === "play") {
+          if (currentTrackIdx < 0) {
+            renderLocalTracks(0);
+            return;
+          }
+          if (!localAudioPlayer.src && localTracks[currentTrackIdx]) {
+            localAudioPlayer.src = resolvePlayableTrackUrl(localTracks[currentTrackIdx]);
+          }
+          const saved = readSavedAudioState();
+          if (localAudioPlayer.currentTime === 0 && (pendingRestoreTime > 0 || (saved && saved.currentTime > 0))) {
+            applySeekTimeSafely(pendingRestoreTime > 0 ? pendingRestoreTime : saved.currentTime);
+          }
+          userIntendedPlaying = true;
+          localAudioPlayer.play().catch(() => {});
+          syncPlayButtonState();
+          saveAudioPlaybackState(true, true);
+          return;
+        }
+        if (act === "pause") {
+          userIntendedPlaying = false;
+          localAudioPlayer.pause();
+          syncPlayButtonState();
+          saveAudioPlaybackState(true, false);
+          return;
+        }
+        if (act === "toggle" || act === "play_pause") {
+          if (btnAudioToggle) btnAudioToggle.click();
+        }
+      };
 
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", initAudioFromDB);
@@ -2870,7 +3239,48 @@
         showToast(`已封存！将于 ${unlockDate} 解锁`);
       });
 
+      function deleteLetterById(letterId) {
+        if (!letterId) return;
+        if (!confirm("确定要删除这封信吗？")) return;
+        state.letters = (Array.isArray(state.letters) ? state.letters : []).filter((x) => x && String(x.id) !== String(letterId));
+        if (!saveState()) return;
+        const readModal = document.getElementById("readLetterModal");
+        if (readModal && readModal.classList.contains("open")) {
+          readModal.classList.remove("open");
+          readModal.setAttribute("aria-hidden", "true");
+        }
+        readingLetterId = null;
+        renderLetters();
+        showToast("已删除该信件");
+      }
+
+      const btnDeleteReadLetter = document.getElementById("btnDeleteReadLetter");
+      if (btnDeleteReadLetter) {
+        btnDeleteReadLetter.addEventListener("click", () => {
+          if (readingLetterId) deleteLetterById(readingLetterId);
+        });
+      }
+
+      let letterLongPressTimer = null;
+      let letterLongPressTriggered = false;
+      const letterListEl = document.getElementById("letterList");
+      letterListEl.addEventListener("pointerdown", (e) => {
+        const card = e.target.closest("[data-lid]");
+        if (!card) return;
+        letterLongPressTriggered = false;
+        clearTimeout(letterLongPressTimer);
+        const lid = String(card.dataset.lid || "");
+        letterLongPressTimer = setTimeout(() => {
+          letterLongPressTriggered = true;
+          deleteLetterById(lid);
+        }, 550);
+      });
+      ["pointerup", "pointercancel", "pointermove"].forEach((evt) => {
+        letterListEl.addEventListener(evt, () => clearTimeout(letterLongPressTimer));
+      });
+
       document.getElementById("letterList").addEventListener("click", (e) => {
+        if (letterLongPressTriggered) { letterLongPressTriggered = false; return; }
         try {
           const card = e.target.closest("[data-lid]");
           if (!card) return;
@@ -3245,193 +3655,6 @@
       renderHome();
       renderProfile();
       initImagesFromDB();
-
-      /* ===== 原生整合补丁 v15.1：纯白卡截图 / 小组件数据同步 / 系统媒体控制 ===== */
-
-      // 1) 纯白卡截图。#magazinePoster 是 position:fixed; left:-9999px 的离屏节点，
-      //    html2canvas 会按视口坐标渲染，直接截会连带外层弹窗一起拍进去。
-      //    这里克隆一份到中性舞台，摆回静态流再截，保证只出白卡。
-      async function capturePosterCard() {
-        const source = document.getElementById("magazinePoster");
-        if (!source) throw new Error("海报容器不存在");
-
-        const clone = source.cloneNode(true);
-        clone.removeAttribute("id");
-        clone.setAttribute("aria-hidden", "true");
-        clone.style.position = "static";
-        clone.style.left = "auto";
-        clone.style.top = "auto";
-        clone.style.margin = "0";
-        clone.style.border = "0";
-        clone.style.borderRadius = "0";
-        clone.style.boxShadow = "none";
-        clone.style.transform = "none";
-        clone.style.width = "375px";
-        clone.style.height = "667px";
-        clone.style.display = "flex";
-
-        const stage = document.createElement("div");
-        stage.style.cssText = "position:absolute; left:-10000px; top:0; margin:0; padding:0; background:#FFFFFF; z-index:-1;";
-        stage.appendChild(clone);
-        document.body.appendChild(stage);
-
-        try {
-          const img = clone.querySelector("img");
-          if (img && !img.complete) {
-            await new Promise(function (resolve) {
-              let done = false;
-              const finish = function () { if (!done) { done = true; resolve(); } };
-              img.addEventListener("load", finish, { once: true });
-              img.addEventListener("error", finish, { once: true });
-              setTimeout(finish, 2500);
-            });
-          }
-          const canvas = await window.html2canvas(clone, {
-            scale: 2,
-            backgroundColor: "#FFFFFF",
-            useCORS: true,
-            width: 375,
-            height: 667,
-            scrollX: 0,
-            scrollY: 0
-          });
-          return canvas.toDataURL("image/png");
-        } finally {
-          if (stage.parentNode) stage.parentNode.removeChild(stage);
-        }
-      }
-      window.capturePosterCard = capturePosterCard;
-
-      // 2) 小组件数据同步：把「最新一条日记的日期 / 心情 / 文字 / 缩略图」推给原生。
-      //    缩略图先缩到 512px 再转 base64：v15.2 的「回忆预览」右侧是 1:1 大方图，
-      //    200px 会被放虚；512px 的 jpeg 也只有几十 KB，过桥毫无压力。
-      let __mnSyncTimer = null;
-
-      function __mnMakeThumb(imgSrc, cb) {
-        try {
-          const im = new Image();
-          im.onload = function () {
-            try {
-              const max = 512;
-              const scale = Math.min(max / im.width, max / im.height, 1);
-              const w = Math.max(1, Math.round(im.width * scale));
-              const h = Math.max(1, Math.round(im.height * scale));
-              const cv = document.createElement("canvas");
-              cv.width = w;
-              cv.height = h;
-              cv.getContext("2d").drawImage(im, 0, 0, w, h);
-              cb(cv.toDataURL("image/jpeg", 0.72));
-            } catch (e) { cb(""); }
-          };
-          im.onerror = function () { cb(""); };
-          im.src = imgSrc;
-        } catch (e) { cb(""); }
-      }
-
-      // 每次推送只发一次 onDiarySync，并且「有图 / 无图」必须是确定结论：
-      //   - 这一条真的没有 imageIds -> 传 ""，原生会把旧图清掉（这正是修 Bug 的关键）
-      //   - 有 imageIds 但图片还没从 IndexedDB 读进内存 -> 先不推，等重试，
-      //     绝不能把「图还没加载」误报成「这条没图」，否则原生会删掉旧图
-      function __mnPushToNative(attempt) {
-        try {
-          if (!window.JSBridge || typeof window.JSBridge.onDiarySync !== "function") return;
-          const tryCount = attempt || 0;
-
-          const list = (state.entries || []).slice().sort(function (a, b) {
-            return String(b.date || "").localeCompare(String(a.date || ""));
-          });
-          const latest = list.length ? list[0] : null;
-
-          if (!latest) {
-            window.JSBridge.onDiarySync("", "", "", "");
-            return;
-          }
-
-          const date = String(latest.date || "");
-          const mood = String(latest.mood || "");
-          const note = String(latest.note || "").slice(0, 200);
-          const ids = Array.isArray(latest.imageIds) ? latest.imageIds : [];
-
-          if (!ids.length) {
-            window.JSBridge.onDiarySync(date, mood, note, "");
-            return;
-          }
-
-          const src = getImgSrc(ids[0]);
-          if (!src) {
-            if (tryCount < 3) {
-              setTimeout(function () { __mnPushToNative(tryCount + 1); }, 1200);
-            }
-            return;
-          }
-
-          __mnMakeThumb(src, function (thumb) {
-            try {
-              if (thumb) window.JSBridge.onDiarySync(date, mood, note, thumb);
-            } catch (e) {}
-          });
-        } catch (e) {}
-      }
-
-      function scheduleNativeSync() {
-        if (__mnSyncTimer) clearTimeout(__mnSyncTimer);
-        __mnSyncTimer = setTimeout(function () {
-          __mnSyncTimer = null;
-          __mnPushToNative();
-        }, 500);
-      }
-
-      const __mnOrigSaveState = saveState;
-      saveState = function () {
-        const ok = __mnOrigSaveState();
-        if (ok) scheduleNativeSync();
-        return ok;
-      };
-
-      // 3) 系统媒体控制：播放状态推给原生 MediaSession，锁屏/通知栏指令回调 window.onMediaControl
-      function __mnNowTitle() {
-        try {
-          const t = localTracks[currentTrackIdx];
-          if (t && t.name) return String(t.name);
-          const el = document.getElementById("playerNowTitle");
-          const txt = el ? String(el.textContent || "").trim() : "";
-          if (!txt || txt.indexOf("未播放") >= 0) return "心语 MoodNote";
-          return txt;
-        } catch (e) { return "心语 MoodNote"; }
-      }
-
-      function __mnReportPlayback() {
-        try {
-          if (!window.JSBridge || typeof window.JSBridge.updateNowPlaying !== "function") return;
-          const playing = !localAudioPlayer.paused;
-          window.JSBridge.updateNowPlaying(
-            __mnNowTitle(),
-            playing ? "正在播放" : "已暂停",
-            playing,
-            Math.round((localAudioPlayer.currentTime || 0) * 1000),
-            Math.round((localAudioPlayer.duration || 0) * 1000)
-          );
-        } catch (e) {}
-      }
-
-      ["play", "pause", "loadedmetadata", "ended", "seeked"].forEach(function (ev) {
-        try { localAudioPlayer.addEventListener(ev, __mnReportPlayback); } catch (e) {}
-      });
-
-      window.onMediaControl = function (action) {
-        try {
-          if (action === "pause" || action === "stop") {
-            localAudioPlayer.pause();
-            if (action === "stop") localAudioPlayer.currentTime = 0;
-          } else if (action === "play") {
-            const p = localAudioPlayer.play();
-            if (p && typeof p.catch === "function") p.catch(function () {});
-          }
-          setTimeout(__mnReportPlayback, 80);
-        } catch (e) {}
-      };
-
-      setTimeout(scheduleNativeSync, 1200);
     })();
   </script>
 </body>

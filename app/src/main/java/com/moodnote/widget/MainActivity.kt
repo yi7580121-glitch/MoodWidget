@@ -51,6 +51,11 @@ class MainActivity : Activity() {
     @Volatile
     private var isUpdatingFromNative = false
 
+    /** 页面还没加载完时收到的媒体指令，等 onPageFinished 后补发，避免锁屏按键「点了个寂寞」。 */
+    private val pendingWebActions = ArrayList<String>()
+    @Volatile
+    private var pageReady = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -99,8 +104,15 @@ class MainActivity : Activity() {
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                pageReady = true
                 // 页面刚加载完时推一次，保证 window.updateFromNative 已经存在
                 pushToWeb()
+                val pending = synchronized(pendingWebActions) {
+                    val copy = pendingWebActions.toList()
+                    pendingWebActions.clear()
+                    copy
+                }
+                pending.forEach { sendToWeb(it) }
             }
         }
 
@@ -203,6 +215,36 @@ class MainActivity : Activity() {
     }
 
     /**
+     * 网页 -> 原生：v15.9+ 的「回忆预览」同步入口。
+     *
+     * 网页把最新一条记录的 date / mood / note / images / image 打包成一条 JSON 推过来，
+     * 原生整份写入 preview_v2 并立刻 refreshAll()，所以保存日记后桌面卡片立即更新。
+     * image 为空就明确表示「这条记录没图」，MoodStorage 会删掉旧图，卡片不会借用历史照片。
+     */
+    @JavascriptInterface
+    fun syncWidgetData(payload: String) {
+        try {
+            // v15.9 页面不再实现 updateFromNative，不存在「原生注入 -> 网页回写」的循环，
+            // 所以这里不做 isUpdatingFromNative 拦截，保证保存后立刻刷新卡片。
+            val obj = org.json.JSONObject(payload)
+            val date = obj.optString("date", "").trim()
+            val mood = obj.optString("mood", "").trim()
+            val note = obj.optString("note", "").trim()
+            val image = obj.optString("image", "").trim()
+            MoodStorage.saveDiaryPreview(applicationContext, date, mood, note, image)
+            WidgetSupport.refreshAll(applicationContext)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** 兼容别名：网页里部分版本用的是 updateWidget / refreshWidget。 */
+    @JavascriptInterface
+    fun updateWidget(payload: String) = syncWidgetData(payload)
+
+    @JavascriptInterface
+    fun refreshWidget(payload: String) = syncWidgetData(payload)
+
+    /**
      * 网页 -> 原生：同步音频播放状态，驱动锁屏 / 通知栏的媒体控制卡片。
      */
     @JavascriptInterface
@@ -229,22 +271,44 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 建立 MediaSession，并把系统界面的播放/暂停指令转回网页。 */
+    /**
+     * 建立 MediaSession，并把锁屏 / 耳机线控 / 通知栏的指令转回网页。
+     *
+     * v15.9 的页面提供的是 window.handleNativeMediaAction(action)：
+     *   next / prev / play / pause / toggle
+     * 旧版页面用的是 window.onMediaControl(action)，这里两种都调，互不冲突。
+     */
     private fun setupNowPlaying() {
         val np = NowPlaying(this)
         np.onControl = { action ->
-            val safe = action.replace("'", "")
-            sendToWeb("window.onMediaControl && window.onMediaControl('" + safe + "');")
+            val mapped = when (action) {
+                "next" -> "next"
+                "previous", "prev" -> "prev"
+                "play_pause", "toggle" -> "toggle"
+                "stop" -> "pause"
+                else -> action
+            }.replace(Regex("[^a-z_]"), "")
+            sendToWeb("window.handleNativeMediaAction && window.handleNativeMediaAction('" + mapped + "');")
+            sendToWeb("window.onMediaControl && window.onMediaControl('" + mapped + "');")
         }
         NowPlaying.bind(np)
         nowPlaying = np
     }
 
-    /** 在主线程安全地执行一段网页脚本。 */
+    /** 在主线程安全地执行一段网页脚本；页面未就绪时先排队。 */
     private fun sendToWeb(script: String) {
         runOnUiThread {
+            val wv = webView
+            if (wv == null || !pageReady) {
+                synchronized(pendingWebActions) {
+                    // 同一类指令只保留最后一条，避免锁屏连点后一次性切好几首
+                    pendingWebActions.removeAll { it == script }
+                    pendingWebActions.add(script)
+                }
+                return@runOnUiThread
+            }
             try {
-                webView?.evaluateJavascript(script, null)
+                wv.evaluateJavascript(script, null)
             } catch (e: Exception) {
             }
         }

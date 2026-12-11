@@ -35,6 +35,12 @@ class NowPlaying(private val context: Context) {
     /** 由 MainActivity 注入：把系统指令转发给网页。 */
     var onControl: ((String) -> Unit)? = null
 
+    /**
+     * 锁屏 / 耳机线控 / 系统媒体面板最终都会走到这里的 MediaSession.Callback。
+     *
+     * v15.2 只覆写了 onPlay/onPause/onStop，缺少 onSkipToNext/onSkipToPrevious，
+     * 所以上一首 / 下一首按键完全没反应。这里补齐并把动作交给 MainActivity 转给网页。
+     */
     private val callback = object : MediaSession.Callback() {
         override fun onPlay() {
             dispatch("play")
@@ -46,6 +52,18 @@ class NowPlaying(private val context: Context) {
 
         override fun onStop() {
             dispatch("stop")
+        }
+
+        override fun onSkipToNext() {
+            dispatch("next")
+        }
+
+        override fun onSkipToPrevious() {
+            dispatch("prev")
+        }
+
+        override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) {
+            dispatch("play")
         }
     }
 
@@ -116,6 +134,8 @@ class NowPlaying(private val context: Context) {
         val actions = PlaybackState.ACTION_PLAY or
             PlaybackState.ACTION_PAUSE or
             PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or
+            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
             PlaybackState.ACTION_STOP
         val playbackState = PlaybackState.Builder()
             .setActions(actions)
@@ -154,19 +174,39 @@ class NowPlaying(private val context: Context) {
                 Notification.Builder(context)
             }
 
-            val action = if (playing) {
+            // 通知栏也要给出上一首 / 下一首，和锁屏的系统媒体按钮保持一致
+            val actions = ArrayList<Notification.Action>()
+            actions.add(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_pause,
-                    "暂停",
-                    actionIntent(ACTION_PAUSE)
+                    android.R.drawable.ic_media_previous,
+                    "上一首",
+                    actionIntent(ACTION_PREV)
                 ).build()
+            )
+            if (playing) {
+                actions.add(
+                    Notification.Action.Builder(
+                        android.R.drawable.ic_media_pause,
+                        "暂停",
+                        actionIntent(ACTION_PAUSE)
+                    ).build()
+                )
             } else {
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_play,
-                    "播放",
-                    actionIntent(ACTION_PLAY)
-                ).build()
+                actions.add(
+                    Notification.Action.Builder(
+                        android.R.drawable.ic_media_play,
+                        "播放",
+                        actionIntent(ACTION_PLAY)
+                    ).build()
+                )
             }
+            actions.add(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_next,
+                    "下一首",
+                    actionIntent(ACTION_NEXT)
+                ).build()
+            )
 
             builder.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
@@ -175,11 +215,11 @@ class NowPlaying(private val context: Context) {
                 .setShowWhen(false)
                 .setOngoing(playing)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(action)
+                .apply { for (a in actions) addAction(a) }
                 .setStyle(
                     Notification.MediaStyle()
                         .setMediaSession(s.sessionToken)
-                        .setShowActionsInCompactView(0)
+                        .setShowActionsInCompactView(0, 1, 2)
                 )
 
             manager().notify(NOTIFICATION_ID, builder.build())
@@ -232,6 +272,8 @@ class NowPlaying(private val context: Context) {
     companion object {
         const val ACTION_PLAY = "com.moodnote.widget.MEDIA_PLAY"
         const val ACTION_PAUSE = "com.moodnote.widget.MEDIA_PAUSE"
+        const val ACTION_NEXT = "com.moodnote.widget.MEDIA_NEXT"
+        const val ACTION_PREV = "com.moodnote.widget.MEDIA_PREV"
         private const val CHANNEL_ID = "moodnote_media"
         private const val NOTIFICATION_ID = 2026
 
@@ -262,6 +304,8 @@ class MediaActionReceiver : BroadcastReceiver() {
         val mapped = when (action) {
             NowPlaying.ACTION_PLAY -> "play"
             NowPlaying.ACTION_PAUSE -> "pause"
+            NowPlaying.ACTION_NEXT -> "next"
+            NowPlaying.ACTION_PREV -> "prev"
             else -> "stop"
         }
         NowPlaying.dispatchFromSystem(mapped)
