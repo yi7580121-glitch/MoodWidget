@@ -54,8 +54,9 @@ object MoodStorage {
     private const val KEY_LAST_TIME = "last_time"
     private const val KEY_TOTAL = "total_clicks"
     private const val KEY_HISTORY = "history"
-    private const val KEY_LAST_NOTE = "last_note"
-    private const val KEY_LAST_THUMB = "last_thumb"
+    /** v15.2 起「最新一条日记」整体存成一条 JSON，杜绝图文来自不同记录。 */
+    private const val KEY_PREVIEW = "preview_v2"
+    private const val THUMB_NAME = "widget_thumb_v2.jpg"
     private const val MAX_HISTORY = 500
 
     private fun prefs(context: Context) =
@@ -197,33 +198,113 @@ object MoodStorage {
     fun history(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_HISTORY, emptySet()) ?: emptySet()
 
-    // ===== 以下是给桌面小组件用的「最新日记」缓存 =====
+    // ===== 桌面小组件：最新一条日记（日期 / 正文 / 图片严格同源） =====
 
     /**
-     * 网页保存日记后回写：历史记录 + 最新一条的文字与缩略图。
-     * 缩略图在网页端已经缩到 200px，这里再存成 jpg，避免大图占内存与跨进程传输超限。
+     * 网页保存日记后回写：历史记录 + 「最新一条日记」的完整快照。
+     *
+     * v15.1 的写法是 last_note / last_thumb 分开存，而且「非空才写」，
+     * 于是 12 号写了一条没图的日记时，缩略图键还留着 11 号那张图，
+     * 桌面卡片就出现了「12 号的文字 + 11 号的照片」。
+     *
+     * v15.2 改成整条记录一起写：
+     *   - date / mood / note / thumb 打包成一条 JSON，一次性覆盖；
+     *   - imageDataUrl 为空 → 明确表示「这一条没有配图」→ 删掉旧图文件并把 thumb 置空；
+     *   - note 为空也照写空串，绝不保留上一条的正文。
      */
     fun saveDiaryPreview(context: Context, date: String, mood: String, note: String, imageDataUrl: String) {
-        if (mood.isNotEmpty()) {
-            saveFromWeb(context, date, mood)
+        val day = date.trim()
+
+        // 没有日期 = 网页里一条记录都没有，清空快照，让卡片回到空状态
+        if (day.isEmpty()) {
+            clearDiaryPreview(context)
+            return
         }
-        val p = prefs(context)
-        val editor = p.edit()
-        if (note.isNotEmpty()) editor.putString(KEY_LAST_NOTE, note)
-        val thumb = saveThumb(context, imageDataUrl)
-        if (thumb.isNotEmpty()) editor.putString(KEY_LAST_THUMB, thumb)
-        editor.apply()
+
+        val current = latestPreview(context)
+        // 异步缩略图回调可能晚于「更新的那一天」到达，早于当前记录的推送直接丢弃，
+        // 否则卡片会被旧记录盖回去。只在这条记录刚写入的 10 秒内做这个保护，
+        // 避免用户删掉新日记后、旧的「最新一条」永远补不上来。
+        if (current != null && day < current.date &&
+            System.currentTimeMillis() - current.ts < 10_000L
+        ) return
+
+        if (mood.isNotEmpty()) {
+            saveFromWeb(context, day, mood)
+        }
+
+        var thumbPath = ""
+        if (imageDataUrl.length > 64) {
+            thumbPath = saveThumb(context, imageDataUrl)
+        }
+        // 关键：本条没有图（或图解析失败）时，绝不沿用上一条的图片
+        if (thumbPath.isEmpty() && current != null && current.thumbPath.isNotEmpty()) {
+            try {
+                File(current.thumbPath).delete()
+            } catch (e: Exception) {
+            }
+        }
+
+        val json = org.json.JSONObject()
+            .put("date", day)
+            .put("mood", mood)
+            .put("note", note)
+            .put("thumb", thumbPath)
+            .put("time", nowTime())
+            .put("ts", System.currentTimeMillis())
+
+        prefs(context).edit()
+            .putString(KEY_PREVIEW, json.toString())
+            .remove("last_note")
+            .remove("last_thumb")
+            .apply()
     }
 
-    /** 最新一条日记的文字（可能为空）。 */
-    fun lastNote(context: Context): String = prefs(context).getString(KEY_LAST_NOTE, "") ?: ""
+    /**
+     * 读取「最新的一条记录」。
+     *
+     * 整条记录从同一个 JSON 里取，date 与 thumb 天然属于同一条；
+     * 缩略图文件如果已被清理则视为无图，而不是退回去找别的图。
+     */
+    fun latestPreview(context: Context): DiaryPreview? {
+        val raw = prefs(context).getString(KEY_PREVIEW, "") ?: ""
+        if (raw.isEmpty()) return null
+        return try {
+            val obj = org.json.JSONObject(raw)
+            val date = obj.optString("date", "")
+            if (date.isEmpty()) {
+                null
+            } else {
+                val thumb = obj.optString("thumb", "")
+                var valid = ""
+                if (thumb.isNotEmpty()) {
+                    val file = File(thumb)
+                    if (file.exists() && file.length() > 0) valid = thumb
+                }
+                DiaryPreview(
+                    date = date,
+                    mood = obj.optString("mood", ""),
+                    note = obj.optString("note", ""),
+                    thumbPath = valid,
+                    time = obj.optString("time", ""),
+                    ts = obj.optLong("ts", 0L)
+                )
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
 
-    /** 缩略图的本地文件路径；不存在时返回空字符串。 */
-    fun lastThumbPath(context: Context): String {
-        val path = prefs(context).getString(KEY_LAST_THUMB, "") ?: ""
-        if (path.isEmpty()) return ""
-        val file = File(path)
-        return if (file.exists() && file.length() > 0) path else ""
+    /** 清空「最新一条日记」快照（连同缩略图文件）。 */
+    fun clearDiaryPreview(context: Context) {
+        val old = latestPreview(context)
+        if (old != null && old.thumbPath.isNotEmpty()) {
+            try {
+                File(old.thumbPath).delete()
+            } catch (e: Exception) {
+            }
+        }
+        prefs(context).edit().remove(KEY_PREVIEW).apply()
     }
 
     /** 历史里出现过记录的天数（按日期去重），用于「已记录 X 天」。 */
@@ -236,7 +317,12 @@ object MoodStorage {
         return dates.size
     }
 
-    /** 把网页传来的 dataURL 缩成小 jpg 存进应用私有目录。 */
+    /**
+     * 把网页传来的 dataURL 存进应用私有目录。
+     *
+     * 放大到 512px 是因为 v15.2 的「回忆预览」右侧照片是 1:1 大方图（4x4 时约 320px），
+     * 沿用 200px 会明显发虚。文件名固定，每次整份覆盖，天然只保留最新一条的图。
+     */
     private fun saveThumb(context: Context, dataUrl: String): String {
         if (dataUrl.length < 64) return ""
         val idx = dataUrl.indexOf("base64,")
@@ -245,15 +331,19 @@ object MoodStorage {
         return try {
             val bytes = Base64.decode(dataUrl.substring(idx + 7), Base64.DEFAULT)
             val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
-            val max = 220
+            val max = 512
             val scale = minOf(max.toFloat() / source.width, max.toFloat() / source.height, 1f)
             val width = (source.width * scale).toInt().coerceAtLeast(1)
             val height = (source.height * scale).toInt().coerceAtLeast(1)
-            val small = Bitmap.createScaledBitmap(source, width, height, true)
+            val small = if (width == source.width && height == source.height) {
+                source
+            } else {
+                Bitmap.createScaledBitmap(source, width, height, true)
+            }
 
-            val file = File(context.filesDir, "widget_thumb.jpg")
+            val file = File(context.filesDir, THUMB_NAME)
             val out = FileOutputStream(file)
-            small.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            small.compress(Bitmap.CompressFormat.JPEG, 86, out)
             out.close()
 
             if (small !== source) small.recycle()
@@ -263,6 +353,18 @@ object MoodStorage {
             ""
         }
     }
+}
+
+/** 最新一条日记的完整快照：日期、心情、正文、缩略图必须来自同一次保存。 */
+data class DiaryPreview(
+    val date: String,
+    val mood: String,
+    val note: String,
+    val thumbPath: String,
+    val time: String,
+    val ts: Long
+) {
+    val hasImage: Boolean get() = thumbPath.isNotEmpty()
 }
 
 /** 今天的一条心情记录（mood 为心情 key，time 为 HH:mm）。 */

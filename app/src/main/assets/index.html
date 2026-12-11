@@ -3303,7 +3303,8 @@
       window.capturePosterCard = capturePosterCard;
 
       // 2) 小组件数据同步：把「最新一条日记的日期 / 心情 / 文字 / 缩略图」推给原生。
-      //    缩略图在网页里先缩到 200px 再转 base64，避免几 MB 原图穿过 JS 桥。
+      //    缩略图先缩到 512px 再转 base64：v15.2 的「回忆预览」右侧是 1:1 大方图，
+      //    200px 会被放虚；512px 的 jpeg 也只有几十 KB，过桥毫无压力。
       let __mnSyncTimer = null;
 
       function __mnMakeThumb(imgSrc, cb) {
@@ -3311,7 +3312,7 @@
           const im = new Image();
           im.onload = function () {
             try {
-              const max = 200;
+              const max = 512;
               const scale = Math.min(max / im.width, max / im.height, 1);
               const w = Math.max(1, Math.round(im.width * scale));
               const h = Math.max(1, Math.round(im.height * scale));
@@ -3327,27 +3328,48 @@
         } catch (e) { cb(""); }
       }
 
-      function __mnPushToNative() {
+      // 每次推送只发一次 onDiarySync，并且「有图 / 无图」必须是确定结论：
+      //   - 这一条真的没有 imageIds -> 传 ""，原生会把旧图清掉（这正是修 Bug 的关键）
+      //   - 有 imageIds 但图片还没从 IndexedDB 读进内存 -> 先不推，等重试，
+      //     绝不能把「图还没加载」误报成「这条没图」，否则原生会删掉旧图
+      function __mnPushToNative(attempt) {
         try {
           if (!window.JSBridge || typeof window.JSBridge.onDiarySync !== "function") return;
+          const tryCount = attempt || 0;
+
           const list = (state.entries || []).slice().sort(function (a, b) {
             return String(b.date || "").localeCompare(String(a.date || ""));
           });
           const latest = list.length ? list[0] : null;
-          const date = latest ? String(latest.date || "") : "";
-          const mood = latest ? String(latest.mood || "") : "";
-          const note = latest ? String(latest.note || "").slice(0, 200) : "";
-          window.JSBridge.onDiarySync(date, mood, note, "");
 
-          const ids = latest && Array.isArray(latest.imageIds) ? latest.imageIds : [];
-          const src = ids.length ? getImgSrc(ids[0]) : "";
-          if (src) {
-            __mnMakeThumb(src, function (thumb) {
-              try {
-                if (thumb) window.JSBridge.onDiarySync(date, mood, note, thumb);
-              } catch (e) {}
-            });
+          if (!latest) {
+            window.JSBridge.onDiarySync("", "", "", "");
+            return;
           }
+
+          const date = String(latest.date || "");
+          const mood = String(latest.mood || "");
+          const note = String(latest.note || "").slice(0, 200);
+          const ids = Array.isArray(latest.imageIds) ? latest.imageIds : [];
+
+          if (!ids.length) {
+            window.JSBridge.onDiarySync(date, mood, note, "");
+            return;
+          }
+
+          const src = getImgSrc(ids[0]);
+          if (!src) {
+            if (tryCount < 3) {
+              setTimeout(function () { __mnPushToNative(tryCount + 1); }, 1200);
+            }
+            return;
+          }
+
+          __mnMakeThumb(src, function (thumb) {
+            try {
+              if (thumb) window.JSBridge.onDiarySync(date, mood, note, thumb);
+            } catch (e) {}
+          });
         } catch (e) {}
       }
 

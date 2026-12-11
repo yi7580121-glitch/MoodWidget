@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 
 /**
  * 三个备选小组件的 AppWidgetProvider。
@@ -40,6 +41,19 @@ class MemoryWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             WidgetSupport.update(context, appWidgetManager, id, WidgetSupport.KIND_MEMORY)
         }
+    }
+
+    /**
+     * 用户拖动改尺寸（4x2 <-> 4x4）时立刻重绘。
+     * 照片的边长是按「当前卡片宽高」算出来的正方形，不重绘就会停留在旧尺寸。
+     */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        WidgetSupport.update(context, appWidgetManager, appWidgetId, WidgetSupport.KIND_MEMORY)
     }
 
     override fun onReceive(context: Context, intent: Intent) {

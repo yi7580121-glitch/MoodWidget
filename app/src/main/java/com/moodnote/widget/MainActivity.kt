@@ -140,6 +140,17 @@ class MainActivity : Activity() {
         pushToWeb()
     }
 
+    /**
+     * 从桌面小组件点进来时复用当前实例（launchMode=singleTop + FLAG_ACTIVITY_SINGLE_TOP）。
+     *
+     * 这里刻意什么都不做：WebView 不重建、页面不 reload，
+     * 网页里正在播放的音乐与播放进度都不会被打断。
+     */
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     /** 原生 -> 网页：调用网页里的全局函数 window.updateFromNative(data)。 */
     private fun pushToWeb() {
         val wv = webView ?: return

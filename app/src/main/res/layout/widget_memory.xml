@@ -1,55 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 备选二：回忆预览。上半部分最新日记文字（超长省略），右下角照片缩略图（无图隐藏）。 -->
+<!--
+  备选二：回忆预览（v15.2 重排）
+
+  整体是左右两块 2x2：
+    左侧 2x2  日期 + 日记正文（最多两行，超出省略），左对齐、垂直居中
+    右侧 2x2  1:1 照片（Kotlin 侧已裁成正方形，centerCrop），无图时显示极简灰色占位
+
+  照片用 wrap_content + 方图：ImageView 量出来就是正方形，
+  4x2 / 4x4 任意尺寸下都不会被拉伸变形。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_memory_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/widget_dark_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingLeft="16dp"
     android:paddingTop="14dp"
     android:paddingRight="16dp"
     android:paddingBottom="14dp">
 
+    <!-- ===== 左侧 2x2：文字区 ===== -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/memory_date"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="#A6A196"
+            android:textSize="11sp" />
 
-            <TextView
-                android:id="@+id/memory_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="#9C978D"
-                android:textSize="11sp" />
+        <TextView
+            android:id="@+id/memory_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:ellipsize="end"
+            android:lineSpacingExtra="4dp"
+            android:maxLines="2"
+            android:textColor="#F0EBE2"
+            android:textSize="14sp" />
+    </LinearLayout>
 
-            <TextView
-                android:id="@+id/memory_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:ellipsize="end"
-                android:lineSpacingExtra="3dp"
-                android:maxLines="4"
-                android:textColor="#EDE8DF"
-                android:textSize="13sp" />
-        </LinearLayout>
+    <!-- ===== 右侧 2x2：照片区（正方形，居中裁切） ===== -->
+    <FrameLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginLeft="12dp"
+        android:layout_marginStart="12dp">
+
+        <!-- 无图时的极简灰占位：尺寸由 Kotlin 按小组件大小动态设置 -->
+        <TextView
+            android:id="@+id/memory_thumb_ph"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_placeholder"
+            android:includeFontPadding="false"
+            android:minHeight="96dp"
+            android:minWidth="96dp"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/memory_thumb"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_marginLeft="10dp"
-            android:background="@drawable/widget_thumb_frame"
-            android:contentDescription="最近一张配图"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="false"
+            android:contentDescription="最新一条日记的配图"
             android:scaleType="centerCrop"
             android:visibility="gone" />
-    </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

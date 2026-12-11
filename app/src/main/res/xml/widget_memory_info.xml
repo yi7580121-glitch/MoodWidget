@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  回忆预览：默认 4x2，可上下拉到 4x4。
+  上下必须都能拉，才能得到「左右各 2x2」的正方形照片区；
+  最小 180x70dp 时仍保持左文右图，内部控件不拉伸。
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_memory"
     android:minHeight="110dp"
+    android:minResizeHeight="70dp"
+    android:minResizeWidth="180dp"
     android:minWidth="250dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
