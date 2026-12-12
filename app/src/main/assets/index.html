@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v15.9 · 极简个人日记本</title>
-  <script src="html2canvas.min.js"></script>
+  <title>心语 MoodNote v16.6 · 极简个人日记本</title>
   <style>
     :root {
       --bg-outer: #DCE5E2;
@@ -325,201 +324,168 @@
     .track-act-btn.del-btn:hover { color: var(--danger-text); background: var(--danger-bg); }
     .track-act-btn:disabled { opacity: 0.28; cursor: not-allowed; }
     .mini-player-bar {
-      position: sticky; top: 10px; z-index: 10;
-      margin-bottom: 12px; padding: 10px 12px; border-radius: 20px;
-      background: rgba(255, 255, 255, 0.44);
-      backdrop-filter: blur(10px) saturate(180%);
-      -webkit-backdrop-filter: blur(10px) saturate(180%);
+      position: sticky; top: 0; z-index: 10;
+      margin-bottom: 12px; padding: 14px 14px 12px; border-radius: 24px;
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
       will-change: transform, backdrop-filter;
-      border: 1px solid rgba(255, 255, 255, 0.68);
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.85);
-      display: flex; flex-direction: column; gap: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.09), inset 0 1px 2px rgba(255, 255, 255, 0.85);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
     }
-    .mini-player-controls {
-      display: flex; align-items: center; justify-content: center; gap: 20px;
-      padding: 2px 0;
+    .vinyl-stage {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 6px 0 2px;
+    }
+    .vinyl-wrapper {
+      position: relative;
+      width: 114px;
+      height: 114px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .vinyl-tonearm {
+      position: absolute;
+      top: -6px;
+      right: -12px;
+      width: 58px;
+      height: 76px;
+      z-index: 5;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.34));
+    }
+    @keyframes vinylRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .player-vinyl-disc {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        repeating-radial-gradient(
+          circle at center,
+          #0a0b0e 0px,
+          #0a0b0e 1px,
+          #161920 1.4px,
+          #0e1015 2.2px
+        );
+      border: 1.5px solid #181b22;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.32),
+        0 0 0 1.5px rgba(72, 78, 90, 0.45),
+        inset 0 0 10px rgba(0, 0, 0, 0.88);
+      animation: vinylRotate 10s linear infinite;
+      animation-play-state: paused;
+      will-change: transform;
+    }
+    .player-vinyl-disc.is-playing {
+      animation-play-state: running;
+    }
+    .vinyl-sheen {
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 3;
+      background:
+        linear-gradient(
+          132deg,
+          rgba(255, 255, 255, 0.28) 0%,
+          rgba(255, 255, 255, 0.09) 22%,
+          rgba(255, 255, 255, 0) 42%,
+          rgba(255, 255, 255, 0) 58%,
+          rgba(255, 255, 255, 0.14) 80%,
+          rgba(255, 255, 255, 0) 100%
+        );
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35);
+    }
+    .vinyl-cover-art {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 35% 30%, #2c323e 0%, #151820 65%, #0c0e13 100%);
+      border: 2px solid rgba(232, 237, 245, 0.88);
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), inset 0 0 8px rgba(0, 0, 0, 0.38);
+    }
+    .vinyl-cover-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .track-item.is-dragging {
+      opacity: 0.55;
+      transform: scale(1.015);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    }
+    .track-item.drag-over {
+      outline: 1.5px dashed rgba(90, 120, 108, 0.75);
     }
     .player-icon-btn {
-      width: 38px; height: 38px; padding: 0; border-radius: 50%;
-      font-size: 15px; display: inline-flex; align-items: center; justify-content: center;
+      width: 40px; height: 40px; padding: 0; border-radius: 50%;
+      background: none; border: none; box-shadow: none;
+      font-size: 21px; color: var(--text-main); opacity: 0.85;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, opacity 0.15s ease;
     }
-    .player-play-btn {
-      width: 48px; height: 48px; padding: 0; border-radius: 50%;
-      font-size: 18px; display: inline-flex; align-items: center; justify-content: center;
-      flex: 0 0 auto;
+    .player-icon-btn:active { transform: scale(0.88); opacity: 1; }
+    .track-mini-cover {
+      width: 26px; height: 26px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, rgba(157,180,171,0.7), rgba(125,150,168,0.7));
+      color: #fff; font-size: 11px; margin-right: 8px;
+      border: 1px solid rgba(255,255,255,0.6);
     }
-
-    /* 时光信箱（治愈系明信片 / 复古信封 / 手账风） */
-    #panel-mailbox {
-      background: rgba(255, 255, 255, 0.25);
-      backdrop-filter: blur(10px) saturate(180%);
-      -webkit-backdrop-filter: blur(10px) saturate(180%);
-      border-radius: 24px;
-      padding: 18px 14px 92px;
-      min-height: calc(100vh - 122px);
-      position: relative;
-      border: 1px solid rgba(255, 255, 255, 0.6);
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.05), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+    .track-mini-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sleep-timer-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; padding: 8px 10px; border-radius: 16px;
+      background: rgba(255, 255, 255, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.58);
+      margin-bottom: 10px;
     }
-    .mailbox-header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding-bottom: 12px; margin-bottom: 14px;
-      border-bottom: 1px dashed #D8CBB8;
+    .sleep-timer-chips {
+      display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
     }
-    .mailbox-stamp-title {
-      font-size: 17px; font-weight: 700; color: #3B332B; letter-spacing: 1px;
-    }
-    .mailbox-postmark {
-      font-size: 10px; letter-spacing: 1.5px; color: #8C7A66;
-      border: 1px dashed #C7B69E; padding: 3px 8px; border-radius: 999px;
-      transform: rotate(-3deg);
-    }
-
-    /* 纯 CSS 复古倾斜信封空状态 */
-    .mailbox-empty-wrap {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 54px 16px 36px; text-align: center;
-    }
-    .vintage-envelope {
-      position: relative; width: 176px; height: 116px;
-      background: #FFFDF8; border: 1px solid #DFD3C0; border-radius: 8px;
-      box-shadow: 0 14px 28px rgba(88, 68, 42, 0.12), 0 2px 6px rgba(88, 68, 42, 0.06);
-      transform: rotate(-5deg);
-      margin-bottom: 24px;
-      overflow: hidden;
-    }
-    .vintage-envelope::before {
-      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 64px;
-      background: linear-gradient(180deg, #F6EFE2 0%, #EFE5D4 100%);
-      clip-path: polygon(0 0, 100% 0, 50% 92%);
-      border-bottom: 1px solid #DFD3C0;
-      z-index: 2;
-    }
-    .vintage-envelope::after {
-      content: ""; position: absolute; inset: 0;
-      background: repeating-linear-gradient(
-        135deg,
-        rgba(184, 59, 53, 0.12) 0px, rgba(184, 59, 53, 0.12) 6px,
-        transparent 6px, transparent 12px,
-        rgba(74, 111, 145, 0.12) 12px, rgba(74, 111, 145, 0.12) 18px,
-        transparent 18px, transparent 24px
-      );
-      mask-image: linear-gradient(to bottom, transparent 88%, #000 100%);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 88%, #000 100%);
-    }
-    .vintage-seal {
-      position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%) rotate(8deg);
-      width: 30px; height: 30px; border-radius: 50%; z-index: 3;
-      background: radial-gradient(circle at 35% 35%, #D9534F, #A32C27);
-      box-shadow: 0 3px 6px rgba(120, 28, 24, 0.35), inset 0 0 0 2px rgba(255,255,255,0.22);
-      color: #FCECE8; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .mailbox-empty-quote {
-      font-size: 14.5px; color: #5C4E3E; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 6px;
-    }
-
-    /* 错落堆叠的信封 / 明信片列表 */
-    .envelope-stack {
-      display: flex; flex-direction: column; gap: 14px; padding: 4px 2px;
-    }
-    .postcard-item {
-      position: relative;
-      overflow: hidden;
-      background: rgba(255, 255, 255, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.75);
-      border-radius: 24px;
-      padding: 16px 16px 14px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
-      cursor: pointer;
-      display: flex; flex-direction: column; gap: 8px;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
-    }
-    .postcard-item:nth-child(odd) { transform: rotate(-1deg); }
-    .postcard-item:nth-child(even) { transform: rotate(0.9deg); }
-    .postcard-item:active { transform: scale(0.98); }
-    .postcard-airmail-bar {
-      position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 12px 12px 0 0;
-      background: repeating-linear-gradient(90deg, #C85A53 0 14px, transparent 14px 20px, #5C85A6 20px 34px, transparent 34px 40px);
-      opacity: 0.72;
-    }
-    .wax-seal-badge {
-      position: absolute; right: 14px; bottom: 12px;
-      width: 34px; height: 34px; border-radius: 50%;
-      background: radial-gradient(circle at 32% 32%, #D44F4A, #9C2924);
-      box-shadow: 0 3px 8px rgba(130, 30, 26, 0.32), inset 0 0 0 2px rgba(255,255,255,0.22);
-      color: #FFF4F0; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; justify-content: center;
-      transform: rotate(-10deg);
-    }
-    .letter-badge {
-      font-size: 11px; padding: 3px 9px; border-radius: 999px;
-      background: #F4ECE0; border: 1px solid #DFD1BC; color: #786550;
-    }
-    .letter-badge.unlocked {
-      background: #DFEFE3; border-color: #9CC7A8; color: #24593B; font-weight: 600;
-    }
-
-    /* 右下角悬浮圆形写信按钮 */
-    .fab-write-letter {
-      position: fixed; bottom: 86px; right: max(20px, calc(50% - 220px));
-      width: 56px; height: 56px; border-radius: 50%; z-index: 38;
-      background: linear-gradient(135deg, #B84A43, #96332D);
-      color: #FFFDF8; font-size: 22px;
-      box-shadow: 0 8px 20px rgba(150, 51, 45, 0.36);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      border: 2px solid rgba(255, 253, 248, 0.7);
-    }
-
-    /* 横线信纸弹窗 */
-    .stationery-modal-card {
-      background: #FFFDF7 !important;
-      border: 1px solid #E2D5C0 !important;
-      color: #3A3229 !important;
-    }
-    .letter-quick-dates {
-      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;
-    }
-    .letter-date-pill {
+    .sleep-chip {
       font-size: 11.5px; padding: 4px 10px; border-radius: 999px;
-      background: #F4ECE0; border: 1px solid #DFD1BC; color: #6B5844;
-      cursor: pointer;
+      background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.7);
+      color: var(--text-main); cursor: pointer;
     }
-    .letter-date-pill.active {
-      background: #B84A43; border-color: #B84A43; color: #FFFDF8; font-weight: 600;
+    .sleep-chip.active {
+      background: #1C1C1E; color: #FFFFFF; border-color: #1C1C1E; font-weight: 600;
     }
-    .letter-seal-preview {
-      font-size: 12.5px; font-weight: 600; color: #8C403A; margin-top: 5px;
+    html[data-theme="dark"] .sleep-timer-bar {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
     }
-    html[data-theme="dark"] .letter-date-pill {
-      background: #302B24; border-color: #4A4236; color: #D4C7B4;
+    html[data-theme="dark"] .sleep-chip {
+      background: rgba(255, 255, 255, 0.10); border-color: rgba(255, 255, 255, 0.18); color: var(--text-main);
     }
-    html[data-theme="dark"] .letter-date-pill.active {
-      background: #B84A43; border-color: #B84A43; color: #FFFDF8;
+    html[data-theme="dark"] .sleep-chip.active {
+      background: #EAEAEA; color: #141414; border-color: #EAEAEA;
     }
-    html[data-theme="dark"] .letter-seal-preview { color: #E28E88; }
-    .stationery-textarea {
-      min-height: 180px !important;
-      background-color: #FFFDF7 !important;
-      background-image: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 27px,
-        rgba(176, 158, 130, 0.32) 27px,
-        rgba(176, 158, 130, 0.32) 28px
-      ) !important;
-      line-height: 28px !important;
-      padding: 6px 12px !important;
-      border: 1px solid #E2D5C0 !important;
-      color: #3A3229 !important;
-    }
-
-    /* 开关行 */
-    .switch-row {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 0; border-bottom: 1px solid var(--border-soft); font-size: 13.5px;
-    }
-    .switch-row:last-child { border-bottom: none; }
 
     /* 悬浮液态玻璃果冻胶囊底栏（纯 CSS transition + GPU 加速） */
     .bottom-nav {
@@ -582,12 +548,12 @@
     }
 
     /* 通用玻璃弹窗 */
-    .modal-backdrop, .pd-backdrop, .poster-glass-backdrop, .lightbox-backdrop {
+    .modal-backdrop, .pd-backdrop, .lightbox-backdrop {
       position: fixed; inset: 0; background: rgba(18, 22, 28, 0.42);
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 80;
     }
-    .modal-backdrop.open, .pd-backdrop.open, .poster-glass-backdrop.open, .lightbox-backdrop.open { display: flex; }
+    .modal-backdrop.open, .pd-backdrop.open, .lightbox-backdrop.open { display: flex; }
     .modal-card, .pd-card {
       width: 100%; max-width: 420px;
       background: rgba(255, 255, 255, 0.72);
@@ -617,45 +583,6 @@
       position: absolute; inset: 0; border-radius: 50%;
       box-shadow: 0 0 0 999px rgba(0,0,0,0.42); pointer-events: none;
     }
-
-    /* 海报生成隐藏节点 */
-    #magazinePoster {
-      position: fixed; left: -9999px; top: 0; width: 375px; height: 667px;
-      background: #FFFFFF; color: #181818; padding: 26px 24px 22px;
-      display: flex; flex-direction: column; justify-content: space-between;
-      font-family: "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif; overflow: hidden;
-    }
-    .mag-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #181818; padding-bottom: 10px; }
-    .mag-date { font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #181818; }
-    .mag-sub-en { font-size: 9px; letter-spacing: 2px; color: #777777; margin-top: 2px; }
-    .mag-mood-tag { font-size: 11px; letter-spacing: 1.5px; border: 1px solid #181818; padding: 2px 8px; color: #181818; background: #FFFFFF; }
-    .mag-mid { position: relative; display: flex; justify-content: flex-end; align-items: center; padding-top: 18px; min-height: 245px; }
-    .mag-vert-en {
-      writing-mode: vertical-rl; font-size: 26px; font-weight: 800;
-      letter-spacing: 4px; color: #181818; line-height: 1.65;
-      position: absolute; left: 0; top: 18px;
-    }
-    .mag-silent-tag {
-      position: absolute; left: 48px; top: 12px; width: 115px;
-      border-top: 1px solid #181818; padding-top: 5px;
-      font-size: 10px; letter-spacing: 1px; color: #555555;
-    }
-    .mag-photo-frame {
-      width: 256px; height: 192px; aspect-ratio: 4 / 3; overflow: hidden;
-      background: #EAEAEA; margin-top: 18px; box-shadow: 0 10px 26px rgba(0,0,0,0.08);
-    }
-    .mag-photo-frame img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(100%) contrast(1.1); display: block; }
-    .mag-diary-middle {
-      flex: 1; display: flex; align-items: center; justify-content: center;
-      padding: 12px 10px; text-align: center; font-size: 13px; line-height: 1.8;
-      color: #333333; white-space: pre-wrap !important; word-break: break-word !important; overflow-wrap: anywhere !important;
-    }
-    .mag-bottom { display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #181818; padding-top: 10px; font-size: 10px; color: #555555; }
-    .poster-glass-card {
-      width: 100%; max-width: 390px; background: var(--bg-card); border-radius: 18px; padding: 14px;
-      display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border-soft);
-    }
-    .poster-preview-img { width: 100%; border-radius: 10px; border: 1px solid var(--border-soft); display: block; }
 
     .toast {
       position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-16px);
@@ -810,7 +737,6 @@
     html[data-theme="dark"] .card,
     html[data-theme="dark"] .home-glass-header,
     html[data-theme="dark"] .memo-card,
-    html[data-theme="dark"] #panel-mailbox,
     html[data-theme="dark"] .mini-player-bar {
       background: rgba(18, 22, 30, 0.56);
       backdrop-filter: blur(10px) saturate(150%);
@@ -1077,18 +1003,14 @@
         </div>
       </section>
 
-      <!-- Tab 2: 照片墙（情绪照片墙 + 极简本地音乐） -->
+      <!-- Tab 2: 照片（叠卡 + 网格上下合并展示） -->
       <section class="tab-panel" id="panel-wall">
         <div class="card">
-          <div class="wall-card-head">
-            <div class="card-title" style="display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:14.5px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 15.5l-4.5-4.5-6 6-3-3-4.5 4.5"></path></svg><span>我的情绪照片墙</span></div>
-            <div class="wall-head-actions">
-              <button type="button" class="wall-expand-pill" id="btnWallToggle" style="display:none;"></button>
-              <label for="statsWallImgInput" class="wall-add-circle" aria-label="添加照片" title="添加照片">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-                <input type="file" id="statsWallImgInput" accept="image/*" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
-              </label>
-            </div>
+          <div class="wall-card-head" style="justify-content:flex-end;">
+            <label for="statsWallImgInput" class="wall-add-circle" aria-label="添加照片" title="添加照片">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+              <input type="file" id="statsWallImgInput" accept="image/*" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+            </label>
           </div>
           <div id="statsPhotoWall"></div>
           <div id="wallInlineEditor" style="display:none; margin-top:12px; padding:12px; background:var(--bg-subtle); border-radius:12px; border:1px solid var(--border-soft); flex-direction:column; gap:8px;">
@@ -1099,53 +1021,76 @@
             <textarea id="wallInlineTextarea" style="min-height:76px; font-size:13.5px;" placeholder="写下此刻的故事或心情..."></textarea>
             <div style="display:flex; gap:8px;">
               <button type="button" class="btn-soft" id="btnWallInlineHide">收起</button>
-              <button type="button" class="btn-soft" id="btnWallInlineSave" style="flex:1;">💾 保存看图日记</button>
-              <button type="button" class="btn-primary" id="btnWallInlinePoster" style="flex:1; padding:8px 10px; font-size:12.5px;">✨ 生成海报</button>
+              <button type="button" class="btn-primary" id="btnWallInlineSave" style="flex:1;">💾 保存看图日记</button>
             </div>
-          </div>
-        </div>
-
-        <div class="card music-card">
-          <div class="card-head">
-            <div class="card-title">本地音乐</div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <button type="button" class="btn-soft" id="btnLocalPlayMode" style="padding:6px 10px; font-size:11.5px;">🔁 列表循环</button>
-              <label for="localAudioInput" class="btn-soft" style="position:relative; overflow:hidden; cursor:pointer;">
-                <span>+ 导入本地音乐</span>
-                <input type="file" id="localAudioInput" accept="audio/*" multiple="multiple" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
-              </label>
-            </div>
-          </div>
-
-          <div class="mini-player-bar">
-            <div id="playerNowTitle" style="text-align:center; font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 6px;">未播放任何歌曲</div>
-            <div class="mini-player-controls">
-              <button type="button" class="btn-soft player-icon-btn" id="btnAudioPrev" title="上一首" aria-label="上一首">⏮</button>
-              <button type="button" class="btn-primary player-play-btn" id="btnAudioToggle" title="播放/暂停" aria-label="播放或暂停">▶</button>
-              <button type="button" class="btn-soft player-icon-btn" id="btnAudioNext" title="下一首" aria-label="下一首">⏭</button>
-            </div>
-            <audio id="localAudioPlayer" controls style="width:100%; height:34px; display:none;"></audio>
-          </div>
-
-          <div id="localTrackList" style="display:flex; flex-direction:column; gap:8px;">
-            <div class="muted" style="text-align:center; padding:14px 0;">暂无音乐</div>
           </div>
         </div>
       </section>
 
-      <!-- Tab 3: 时光信箱（浪漫复古信封手账风） -->
-      <section class="tab-panel" id="panel-mailbox">
-        <div class="mailbox-header">
-          <div>
-            <div class="mailbox-stamp-title">✉️ 时光信箱</div>
-            <div class="muted">把此刻的心事封存，寄给未来的自己</div>
+      <!-- Tab 3: 音乐（顶部吸顶黑胶唱片播放器 + 自定义封面 + 极简定时） -->
+      <section class="tab-panel" id="panel-music">
+        <div class="mini-player-bar">
+          <div id="playerNowTitle" style="width:100%; text-align:center; font-size:13.5px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 8px;">未播放任何歌曲</div>
+          <div class="vinyl-stage">
+            <button type="button" class="player-icon-btn" id="btnAudioPrev" title="上一首" aria-label="上一首">⏮</button>
+            <div class="vinyl-wrapper" id="vinylWrapper" aria-hidden="true">
+              <div class="player-vinyl-disc" id="playerVinylDisc">
+                <div class="vinyl-cover-art" id="vinylCoverArt">
+                  <img id="vinylCoverImg" src="" alt="专辑封面" style="display:none;" />
+                </div>
+              </div>
+              <div class="vinyl-sheen"></div>
+              <svg class="vinyl-tonearm" viewBox="0 0 58 76" fill="none">
+                <defs>
+                  <radialGradient id="toneBaseGrad" cx="40%" cy="35%" r="65%">
+                    <stop offset="0%" stop-color="#F2F5F9"/>
+                    <stop offset="55%" stop-color="#9BA3B2"/>
+                    <stop offset="100%" stop-color="#434A57"/>
+                  </radialGradient>
+                  <linearGradient id="toneArmGrad" x1="46" y1="10" x2="18" y2="58" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#D5DBE5"/>
+                    <stop offset="35%" stop-color="#FFFFFF"/>
+                    <stop offset="70%" stop-color="#9CA4B2"/>
+                    <stop offset="100%" stop-color="#E6EAF0"/>
+                  </linearGradient>
+                </defs>
+                <!-- 底座配重 -->
+                <rect x="41" y="2" width="6" height="9" rx="2" transform="rotate(-14 44 6)" fill="#6C7484" stroke="#2D323B" stroke-width="0.8"/>
+                <!-- 金属转轴底座 -->
+                <circle cx="44" cy="14" r="8.5" fill="url(#toneBaseGrad)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>
+                <circle cx="44" cy="14" r="3.2" fill="#2A2F39" stroke="#D8DEE8" stroke-width="0.9"/>
+                <!-- 金属S形连杆 -->
+                <path d="M42.5 19 L36.5 41 Q34 49 27.5 54 L20 60" stroke="url(#toneArmGrad)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- 唱头小方块 -->
+                <g transform="translate(15, 58) rotate(-38)">
+                  <rect x="0" y="0" width="11" height="5.5" rx="1.4" fill="#222630" stroke="#DCE2EC" stroke-width="0.9"/>
+                  <rect x="1.5" y="1.4" width="3.5" height="2.6" rx="0.6" fill="#C4CCD8"/>
+                </g>
+              </svg>
+            </div>
+            <button type="button" class="player-icon-btn" id="btnAudioNext" title="下一首" aria-label="下一首">⏭</button>
           </div>
-          <div class="mailbox-postmark">TIME POST · 慢递</div>
+          <audio id="localAudioPlayer" controls style="width:100%; height:34px; display:none;"></audio>
         </div>
-        <div id="letterList"></div>
-        <button type="button" class="fab-write-letter" id="btnOpenWriteLetter" title="写一封信" aria-label="写一封信">
-          <span>✍️</span>
-        </button>
+
+        <div class="card music-card">
+          <div class="card-head" style="flex-wrap:nowrap; gap:8px;">
+            <div class="card-title">本地音乐</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn-soft" id="btnLocalPlayMode" style="padding:5px 10px; font-size:11.5px;">循环</button>
+              <label for="localAudioInput" class="btn-soft" aria-label="导入本地音乐" title="导入本地音乐" style="position:relative; overflow:hidden; cursor:pointer; width:28px; height:28px; padding:0; border-radius:50%; font-size:16px; line-height:1;">
+                <span>+</span>
+                <input type="file" id="localAudioInput" accept="audio/*" multiple="multiple" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+              </label>
+              <button type="button" class="btn-soft" id="btnSleepTimer" style="padding:5px 10px; font-size:11.5px;" title="定时关闭">定时</button>
+            </div>
+          </div>
+
+          <input type="file" id="trackCoverInput" accept="image/*" style="display:none;" />
+          <div id="localTrackList" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="muted" style="text-align:center; padding:14px 0;">暂无音乐</div>
+          </div>
+        </div>
       </section>
 
       <!-- Tab 4: 我的 -->
@@ -1181,7 +1126,7 @@
 
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn-soft" id="btnExportMd">导出情绪日记 (.html)</button>
+            <button type="button" class="btn-soft" id="btnExportMd">导出情绪日记</button>
             <button type="button" class="btn-soft" id="btnExportJson">导出 JSON 备份</button>
             <label for="importJsonInput" class="btn-soft" style="position:relative; overflow:hidden; cursor:pointer;">
               <span>📂 导入恢复备份</span>
@@ -1215,16 +1160,16 @@
             <path d="M21 15.5l-4.5-4.5-6 6-3-3-4.5 4.5"></path>
           </svg>
         </span>
-        <span>照片墙</span>
+        <span>照片</span>
       </button>
-      <button type="button" class="nav-item" data-tab="mailbox">
+      <button type="button" class="nav-item" data-tab="music">
         <span class="nav-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
-            <path d="M3.5 7l8.5 6 8.5-6"></path>
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
           </svg>
         </span>
-        <span>信箱</span>
+        <span>音乐</span>
       </button>
       <button type="button" class="nav-item" data-tab="profile">
         <span class="nav-icon" aria-hidden="true">
@@ -1238,52 +1183,25 @@
     </nav>
   </div>
 
-  <!-- 写信弹窗 -->
-  <div class="modal-backdrop" id="letterModal">
-    <div class="modal-card stationery-modal-card">
+  <!-- 定时关闭弹窗 -->
+  <div class="modal-backdrop" id="sleepTimerModal" style="z-index:94;">
+    <div class="modal-card" style="max-width:340px;">
       <div class="card-head" style="margin-bottom:0;">
-        <span class="card-title">✍️ 写一封时光信</span>
-        <button type="button" class="btn-soft" id="btnCancelLetter">取消</button>
+        <span class="card-title">⏰ 定时关闭</span>
+        <button type="button" class="btn-soft" id="btnCloseSleepModal">取消</button>
       </div>
-      <div>
-        <div class="muted" style="margin-bottom:4px;">收件人</div>
-        <input type="text" id="letterRecipient" value="未来的自己" placeholder="例如：未来的自己" />
+      <div class="muted" id="sleepTimerModalStatus">当前未开启定时</div>
+      <div class="sleep-timer-chips" style="gap:8px;">
+        <button type="button" class="sleep-chip" data-sleep="0">关闭定时</button>
+        <button type="button" class="sleep-chip" data-sleep="10">10 分钟</button>
+        <button type="button" class="sleep-chip" data-sleep="20">20 分钟</button>
+        <button type="button" class="sleep-chip" data-sleep="30">30 分钟</button>
       </div>
-      <div>
-        <div class="muted" style="margin-bottom:5px;">解锁日期（点击快捷标签或手动输入）</div>
-        <div class="letter-quick-dates" id="letterQuickDates">
-          <button type="button" class="letter-date-pill active" data-months="1">1个月后</button>
-          <button type="button" class="letter-date-pill" data-months="6">半年后</button>
-          <button type="button" class="letter-date-pill" data-years="1">1年后</button>
-          <button type="button" class="letter-date-pill" data-years="2">2年后</button>
-          <button type="button" class="letter-date-pill" data-years="3">3年后</button>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <input type="date" id="letterUnlockDate" min="1900-01-01" max="2099-12-31" />
-          <input type="text" id="letterUnlockManual" placeholder="手动输入如 2028-12-10" />
-        </div>
-        <div class="letter-seal-preview" id="letterSealPreview">📮 封存至：—</div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="number" id="customSleepInput" min="1" max="180" placeholder="自定义分钟数（如 15）" style="flex:1;" />
+        <button type="button" class="btn-primary" id="btnApplyCustomSleep" style="width:auto; padding:8px 14px; font-size:12.5px;">确定</button>
       </div>
-      <div>
-        <div class="muted" style="margin-bottom:4px;">信件内容</div>
-        <textarea id="letterContent" class="stationery-textarea" placeholder="亲爱的未来的我：
-写下此刻想说的话，封上火漆后在解锁日之前无法拆开..."></textarea>
-      </div>
-      <button type="button" class="btn-primary" id="btnSaveLetter">📮 封存并投入信箱</button>
     </div>
-  </div>
-
-  <!-- 全屏沉浸式拆信阅读模式 -->
-  <div class="letter-fullscreen-backdrop" id="readLetterModal" aria-hidden="true">
-    <button type="button" class="letter-close-fab" id="btnCloseReadLetter" aria-label="关闭信件" title="关闭信件">✕</button>
-    <article class="letter-paper-sheet">
-      <h2 class="letter-paper-recipient" id="readLetterTitle">致：未来的自己</h2>
-      <div class="letter-paper-body" id="readLetterBody"></div>
-      <footer class="letter-paper-footer" style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
-        <div class="letter-paper-signature" id="readLetterMeta"></div>
-        <button type="button" class="btn-soft" id="btnDeleteReadLetter" style="color:var(--danger-text); border-color:rgba(220,38,38,0.25); font-size:12px; padding:6px 14px;">🗑️ 删除此信</button>
-      </footer>
-    </article>
   </div>
 
   <!-- 通用手动裁剪弹窗 -->
@@ -1364,53 +1282,22 @@
   <!-- 看图写日记弹窗 -->
   <div class="pd-backdrop" id="photoDiaryModal">
     <div class="pd-card">
-      <div class="pd-photo-wrap" style="position:relative;">
+      <div class="pd-photo-wrap">
         <img id="pdModalImg" src="" alt="日记配图" />
-        <button type="button" id="btnPdDeleteImg" style="position:absolute; left:10px; bottom:10px; background:rgba(168,56,43,0.82); color:#FFF; padding:5px 10px; border-radius:999px; font-size:12px; cursor:pointer;">🗑️ 删除</button>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <span style="font-size:13px; font-weight:700;">看图写日记</span>
+      <div style="display:flex; justify-content:flex-end; align-items:center;">
         <input type="date" id="pdDateInput" min="1900-01-01" style="width:auto; padding:4px 8px; font-size:12px;" />
       </div>
       <textarea id="pdTextarea" style="min-height:92px;" placeholder="写下这一刻的故事或心情..."></textarea>
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button type="button" class="btn-soft" id="btnPdCancel">取消</button>
-        <button type="button" class="btn-soft" id="btnPdSave">保存日记</button>
-        <button type="button" class="btn-primary" id="btnPdPoster" style="width:auto; padding:7px 14px; font-size:12.5px;">✨ 生成海报</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button type="button" id="btnPdDeleteImg" aria-label="删除照片" title="删除照片" style="width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.45); border:1px solid rgba(255,255,255,0.65); color:var(--text-main); border-radius:50%; cursor:pointer; flex-shrink:0;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+        </button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="btn-soft" id="btnPdCancel">取消</button>
+          <button type="button" class="btn-soft" id="btnPdSave">保存</button>
+        </div>
       </div>
-    </div>
-  </div>
-
-  <!-- 杂志海报导出卡片 -->
-  <div id="magazinePoster" aria-hidden="true">
-    <div class="mag-header">
-      <div>
-        <div class="mag-date" id="posterDateText">2026.12.10</div>
-        <div class="mag-sub-en">DAILY ARCHIVE · MOODNOTE</div>
-      </div>
-      <div class="mag-mood-tag" id="posterMoodTag">日常 · DAILY</div>
-    </div>
-    <div class="mag-mid">
-      <div class="mag-vert-en" id="posterVertEn">MOOD · 1210</div>
-      <div class="mag-silent-tag">QUIET MOMENT<br/>SELF RECORD</div>
-      <div class="mag-photo-frame"><img id="posterImg" src="" alt="海报照片" /></div>
-    </div>
-    <div class="mag-diary-middle" id="posterDiaryBody">把今天的心情与微光，安静地放进记忆里。</div>
-    <div class="mag-bottom">
-      <span>心语 MOODNOTE</span>
-      <span id="posterWeekRight">THURSDAY</span>
-    </div>
-  </div>
-
-  <!-- 海报预览弹窗 -->
-  <div class="poster-glass-backdrop" id="posterModal" style="z-index:96;">
-    <div class="poster-glass-card">
-      <div class="card-head" style="margin-bottom:0;">
-        <span class="card-title">🖼️ 情绪杂志海报</span>
-        <button type="button" class="btn-soft" id="btnClosePoster">关闭</button>
-      </div>
-      <img id="posterPreviewImg" class="poster-preview-img" src="" alt="海报预览" />
-      <button type="button" class="btn-primary" id="btnSavePosterPng">保存 PNG 到本地</button>
     </div>
   </div>
 
@@ -1653,9 +1540,8 @@
         }
       }
 
-      // v16.0：桌面小组件同步。
-      // 关键：date / mood / note / images / image 全部取自同一个 target 记录，
-      // 一次性推送给原生，杜绝「12 号的文字 + 11 号的照片」这种跨记录拼接。
+      // 桌面小组件同步：date / mood / note / images / image 必须来自同一条记录，
+      // 一次性推给原生，避免「12 号的字 + 11 号的图」。
       function notifyNativeWidgetSync(latestEntry) {
         try {
           const bridge = window.AndroidBridge;
@@ -1671,7 +1557,7 @@
           const images = target && Array.isArray(target.imageIds) ? target.imageIds.slice() : [];
 
           function send(imageDataUrl) {
-            const payload = JSON.stringify({
+            bridge.syncWidgetData(JSON.stringify({
               id: target ? String(target.id || "") : "",
               date: date,
               mood: mood,
@@ -1679,11 +1565,9 @@
               images: images,
               image: imageDataUrl || "",
               updatedAt: Date.now()
-            });
-            bridge.syncWidgetData(payload);
+            }));
           }
 
-          // 这条记录没有图片：明确推送空 image，原生会删掉旧图并 GONE 掉 ImageView
           if (!images.length) {
             send("");
             return;
@@ -1691,7 +1575,6 @@
 
           let tries = 0;
           function attempt() {
-            // 图片可能还在从 IndexedDB 恢复中；先不推，避免把「还没加载」误判为「没图」
             const src = getImgSrc(images[0]);
             if (!src && tries++ < 3) {
               setTimeout(attempt, 120);
@@ -1819,8 +1702,8 @@
           navItems.forEach((b, i) => b.classList.toggle("active", i === idx));
           document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
           updateSliderX(idx);
-          if (tab === "wall") { renderWall(); initAudioFromDB(); }
-          if (tab === "mailbox") renderLetters();
+          if (tab === "wall") renderWall();
+          if (tab === "music") initAudioFromDB();
           if (tab === "profile") renderProfile();
         }
 
@@ -2399,60 +2282,43 @@
         currentWallItems = [...wallRaw, ...diaryRaw].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 
         const wallEl = document.getElementById("statsPhotoWall");
-        const toggleBtn = document.getElementById("btnWallToggle");
         if (!currentWallItems.length) {
-          if (toggleBtn) toggleBtn.style.display = "none";
           wallEl.innerHTML = '<div class="muted" style="text-align:center; padding:24px 0;">点击右上角「+」，把喜欢的照片放到这里</div>';
           return;
         }
-        const isGrid = expandedDecks.has("wall");
-        if (toggleBtn) {
-          toggleBtn.style.display = "inline-flex";
-          toggleBtn.textContent = isGrid ? `收起 (${currentWallItems.length})` : `展开 (${currentWallItems.length})`;
-          toggleBtn.onclick = () => {
-            if (expandedDecks.has("wall")) expandedDecks.delete("wall");
-            else expandedDecks.add("wall");
-            renderWall();
-          };
-        }
-        if (isGrid) {
-          wallEl.innerHTML = `
-            <div class="media-grid-wrap">
-              ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" /></div>`).join("")}
-            </div>
-          `;
-          wallEl.querySelectorAll(".media-grid-item").forEach((el) => {
-            el.addEventListener("click", () => openPhotoDiaryModal(currentWallItems[Number(el.dataset.widx)]));
+        wallEl.innerHTML = `
+          <div class="media-stack-box" id="wallDeckBox" data-active="0">
+            ${currentWallItems.map((it, idx) => `
+              <div class="deck-card ${idx === 0 ? "pos-front" : idx === 1 ? "pos-next" : idx === currentWallItems.length - 1 ? "pos-prev" : "pos-back"}" data-idx="${idx}">
+                <img src="${it.src}" alt="照片${idx+1}" />
+              </div>
+            `).join("")}
+          </div>
+          <div class="media-grid-wrap" style="margin-top:14px;">
+            ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" /></div>`).join("")}
+          </div>
+        `;
+        const box = document.getElementById("wallDeckBox");
+        let sx = 0;
+        box.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+        box.addEventListener("touchend", (e) => {
+          const dx = e.changedTouches[0].clientX - sx;
+          if (Math.abs(dx) > 35 && currentWallItems.length > 1) {
+            const cur = Number(box.dataset.active || 0);
+            const next = dx < 0 ? (cur + 1) % currentWallItems.length : (cur - 1 + currentWallItems.length) % currentWallItems.length;
+            updateDeckPositions(box, next);
+          }
+        });
+        box.querySelectorAll(".deck-card").forEach((c) => {
+          c.addEventListener("click", () => {
+            const idx = Number(c.dataset.idx);
+            if (!c.classList.contains("pos-front")) { updateDeckPositions(box, idx); return; }
+            openPhotoDiaryModal(currentWallItems[idx]);
           });
-        } else {
-          wallEl.innerHTML = `
-            <div class="media-stack-box" id="wallDeckBox" data-active="0">
-              ${currentWallItems.map((it, idx) => `
-                <div class="deck-card ${idx === 0 ? "pos-front" : idx === 1 ? "pos-next" : idx === currentWallItems.length - 1 ? "pos-prev" : "pos-back"}" data-idx="${idx}">
-                  <img src="${it.src}" alt="照片${idx+1}" />
-                </div>
-              `).join("")}
-            </div>
-          `;
-          const box = document.getElementById("wallDeckBox");
-          let sx = 0;
-          box.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
-          box.addEventListener("touchend", (e) => {
-            const dx = e.changedTouches[0].clientX - sx;
-            if (Math.abs(dx) > 35 && currentWallItems.length > 1) {
-              const cur = Number(box.dataset.active || 0);
-              const next = dx < 0 ? (cur + 1) % currentWallItems.length : (cur - 1 + currentWallItems.length) % currentWallItems.length;
-              updateDeckPositions(box, next);
-            }
-          });
-          box.querySelectorAll(".deck-card").forEach((c) => {
-            c.addEventListener("click", () => {
-              const idx = Number(c.dataset.idx);
-              if (!c.classList.contains("pos-front")) { updateDeckPositions(box, idx); return; }
-              openPhotoDiaryModal(currentWallItems[idx]);
-            });
-          });
-        }
+        });
+        wallEl.querySelectorAll(".media-grid-item").forEach((el) => {
+          el.addEventListener("click", () => openPhotoDiaryModal(currentWallItems[Number(el.dataset.widx)]));
+        });
       }
 
       function openPhotoDiaryModal(item) {
@@ -2525,52 +2391,6 @@
         showToast("已保存看图日记");
       });
 
-      function renderPosterFromData(src, date, text) {
-        const found = state.entries.find((x) => x.date === date);
-        const moodEnMap = { joy: "开心 · JOY", calm: "平静 · CALM", neutral: "平淡 · STILL", anxious: "疲惫 · HAZE", sad: "低落 · SAD", angry: "烦躁 · UPSET" };
-        const badgeText = (found && moodEnMap[found.mood]) || "日常 · DAILY";
-        const weekFull = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-        const dObj = new Date(date + "T00:00:00");
-        document.getElementById("posterDateText").textContent = date.replace(/-/g, ".");
-        document.getElementById("posterMoodTag").textContent = badgeText;
-        document.getElementById("posterVertEn").textContent = `MOOD · ${date.slice(5).replace("-", "")}`;
-        document.getElementById("posterImg").src = src;
-        document.getElementById("posterDiaryBody").textContent = text || "把今天的心情与微光，安静地放进记忆里。";
-        document.getElementById("posterWeekRight").textContent = isNaN(dObj.getTime()) ? "MEMORY" : weekFull[dObj.getDay()];
-        if (!window.html2canvas) return showToast("海报组件加载中，请稍候");
-        window.html2canvas(document.getElementById("magazinePoster"), { scale: 2.5, backgroundColor: "#FFFFFF", useCORS: true }).then((canvas) => {
-          document.getElementById("posterPreviewImg").src = canvas.toDataURL("image/png");
-          document.getElementById("posterModal").classList.add("open");
-        }).catch(() => showToast("海报生成失败"));
-      }
-      document.getElementById("btnPdPoster").addEventListener("click", () => {
-        renderPosterFromData(pdCurrentSrc, document.getElementById("pdDateInput").value || todayStr, document.getElementById("pdTextarea").value.trim());
-      });
-      document.getElementById("btnWallInlinePoster").addEventListener("click", () => {
-        const first = state.wallImages[0];
-        const src = first ? getImgSrc(first.imgId || first.src || "") : "";
-        if (!src) return showToast("请先导入照片");
-        renderPosterFromData(src, document.getElementById("wallInlineDate").value || todayStr, document.getElementById("wallInlineTextarea").value.trim());
-      });
-      document.getElementById("btnClosePoster").addEventListener("click", () => document.getElementById("posterModal").classList.remove("open"));
-      document.getElementById("btnSavePosterPng").addEventListener("click", () => {
-        const dataUrl = document.getElementById("posterPreviewImg").src;
-        if (!dataUrl) return;
-        // WebView 不处理 <a download href="data:...">，必须走原生 MediaStore 保存
-        if (window.JSBridge && typeof window.JSBridge.savePosterBase64 === "function") {
-          try {
-            const ok = window.JSBridge.savePosterBase64(dataUrl);
-            showToast(ok ? "✅ 海报已成功保存到相册！" : "❌ 保存失败，请重试");
-            return;
-          } catch (e) {}
-        }
-        const a = document.createElement("a");
-        a.href = dataUrl;
-        a.download = `moodnote-poster-${Date.now()}.png`;
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        showToast("✅ 海报已成功保存到相册！");
-      });
-
       // === Tab 2 极简本地音乐（IndexedDB 持久化 + initAudioFromDB + 上下移动 + 删除 + 控制条） ===
       const AUDIO_DB_NAME = "MoodNoteAudioDB";
       const AUDIO_STORE = "tracks";
@@ -2630,24 +2450,24 @@
       async function dbSyncOrders() {
         for (let i = 0; i < localTracks.length; i++) {
           localTracks[i].order = i;
-          if (localTracks[i].blob) {
-            await dbPutTrack({
-              id: localTracks[i].id,
-              name: localTracks[i].name,
-              type: localTracks[i].type || localTracks[i].blob.type || "audio/mpeg",
-              blob: localTracks[i].blob,
-              order: i
-            });
-          }
+          await dbPutTrack({
+            id: localTracks[i].id,
+            name: localTracks[i].name,
+            type: localTracks[i].type || (localTracks[i].blob && localTracks[i].blob.type) || "audio/mpeg",
+            blob: localTracks[i].blob || null,
+            url: localTracks[i].blob ? "" : (localTracks[i].url || ""),
+            coverDataUrl: localTracks[i].coverDataUrl || "",
+            order: i
+          });
         }
       }
 
       let localTracks = [];
       let currentTrackIdx = -1;
       const PLAY_MODES = [
-        { key: "list", label: "🔁 列表循环" },
-        { key: "single", label: "🔂 单曲循环" },
-        { key: "shuffle", label: "🔀 随机播放" }
+        { key: "list", label: "循环" },
+        { key: "single", label: "单曲" },
+        { key: "shuffle", label: "随机" }
       ];
       let playModeIdx = 0;
       const AUDIO_STATE_KEY = "moodnote_audio_playback_v1";
@@ -2692,6 +2512,33 @@
         return null;
       }
 
+      // 把 <audio> 的实时状态上报给原生 MediaSession（锁屏 / 下拉控制中心）。
+      // 该页面本身没有原生媒体桥，必须在这里补上；否则系统永远显示「暂无播放」。
+      let __mnLastMediaKey = "";
+      let __mnLastMediaTs = 0;
+      function __mnReportNowPlaying(force) {
+        try {
+          const bridge = window.AndroidBridge;
+          if (!bridge) return;
+          const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
+          const playing = !localAudioPlayer.paused && !localAudioPlayer.ended;
+          if (!track) {
+            if (force && typeof bridge.clearNowPlaying === "function") bridge.clearNowPlaying();
+            return;
+          }
+          if (typeof bridge.updateNowPlaying !== "function") return;
+          const pos = Math.max(0, Math.round((Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0) * 1000));
+          const dur = Math.max(0, Math.round((Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0) * 1000));
+          const title = String(track.name || "本地音乐");
+          const key = [track.id || title, playing ? 1 : 0, dur, Math.floor(pos / 1000)].join("|");
+          const now = Date.now();
+          if (!force && key === __mnLastMediaKey && now - __mnLastMediaTs < 900) return;
+          __mnLastMediaKey = key;
+          __mnLastMediaTs = now;
+          bridge.updateNowPlaying(title, "本地音乐", playing, pos, dur);
+        } catch (e) {}
+      }
+
       function saveAudioPlaybackState(force = false, overridePlaying = null) {
         const now = Date.now();
         const curTime = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
@@ -2717,6 +2564,7 @@
         const json = JSON.stringify(payload);
         try { sessionStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
         try { localStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
+        __mnReportNowPlaying(force);
       }
 
       function applySeekTimeSafely(targetTime) {
@@ -2758,14 +2606,111 @@
       }
 
       function syncPlayButtonState() {
-        if (!btnAudioToggle || !localAudioPlayer) return;
-        btnAudioToggle.textContent = localAudioPlayer.paused ? "▶" : "⏸";
+        if (!localAudioPlayer) return;
+        const isPlaying = !localAudioPlayer.paused;
+        if (btnAudioToggle) btnAudioToggle.textContent = isPlaying ? "⏸" : "▶";
+        const vinyl = document.getElementById("playerVinylDisc");
+        const wrapper = document.getElementById("vinylWrapper");
+        if (vinyl) vinyl.classList.toggle("is-playing", isPlaying);
+        if (wrapper) wrapper.classList.toggle("is-playing", isPlaying);
+      }
+
+      function syncVinylCover() {
+        const imgEl = document.getElementById("vinylCoverImg");
+        if (!imgEl) return;
+        const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
+        if (track && track.coverDataUrl) {
+          imgEl.src = track.coverDataUrl;
+          imgEl.style.display = "block";
+        } else {
+          imgEl.src = "";
+          imgEl.style.display = "none";
+        }
+      }
+
+      // 极简定时关闭（10 / 20 / 30 分钟或自定义）
+      let sleepTimerEndAt = 0;
+      let sleepTimerInterval = null;
+      function updateSleepTimerUi() {
+        const btnEl = document.getElementById("btnSleepTimer");
+        const modalStatusEl = document.getElementById("sleepTimerModalStatus");
+        if (!sleepTimerEndAt) {
+          if (btnEl) btnEl.textContent = "定时";
+          if (modalStatusEl) modalStatusEl.textContent = "当前未开启定时";
+          return;
+        }
+        const remainSec = Math.max(0, Math.ceil((sleepTimerEndAt - Date.now()) / 1000));
+        const mm = String(Math.floor(remainSec / 60)).padStart(2, "0");
+        const ss = String(remainSec % 60).padStart(2, "0");
+        if (btnEl) btnEl.textContent = `${mm}:${ss}`;
+        if (modalStatusEl) modalStatusEl.textContent = `将在 ${mm}:${ss} 后自动暂停播放`;
+      }
+      function setSleepTimerMinutes(mins) {
+        if (sleepTimerInterval) {
+          clearInterval(sleepTimerInterval);
+          sleepTimerInterval = null;
+        }
+        document.querySelectorAll("#sleepTimerModal .sleep-chip").forEach((c) => {
+          c.classList.toggle("active", Number(c.dataset.sleep) === mins);
+        });
+        if (!mins || mins <= 0) {
+          sleepTimerEndAt = 0;
+          updateSleepTimerUi();
+          return;
+        }
+        sleepTimerEndAt = Date.now() + mins * 60 * 1000;
+        updateSleepTimerUi();
+        sleepTimerInterval = setInterval(() => {
+          if (Date.now() >= sleepTimerEndAt) {
+            clearInterval(sleepTimerInterval);
+            sleepTimerInterval = null;
+            sleepTimerEndAt = 0;
+            updateSleepTimerUi();
+            userIntendedPlaying = false;
+            localAudioPlayer.pause();
+            syncPlayButtonState();
+            saveAudioPlaybackState(true, false);
+            showToast("定时关闭已生效，已暂停播放");
+            return;
+          }
+          updateSleepTimerUi();
+        }, 1000);
+        showToast(`已设置 ${mins} 分钟后定时关闭`);
+      }
+      const btnSleepTimerEl = document.getElementById("btnSleepTimer");
+      const sleepTimerModalEl = document.getElementById("sleepTimerModal");
+      if (btnSleepTimerEl && sleepTimerModalEl) {
+        btnSleepTimerEl.addEventListener("click", () => {
+          updateSleepTimerUi();
+          sleepTimerModalEl.classList.add("open");
+        });
+        document.getElementById("btnCloseSleepModal").addEventListener("click", () => {
+          sleepTimerModalEl.classList.remove("open");
+        });
+        sleepTimerModalEl.addEventListener("click", (e) => {
+          if (e.target === sleepTimerModalEl) sleepTimerModalEl.classList.remove("open");
+          const chip = e.target.closest(".sleep-chip");
+          if (chip) {
+            setSleepTimerMinutes(Number(chip.dataset.sleep || 0));
+            sleepTimerModalEl.classList.remove("open");
+          }
+        });
+        document.getElementById("btnApplyCustomSleep").addEventListener("click", () => {
+          const val = Number(document.getElementById("customSleepInput").value);
+          if (!Number.isFinite(val) || val <= 0 || val > 180) {
+            return showToast("请输入 1～180 之间的分钟数");
+          }
+          setSleepTimerMinutes(Math.round(val));
+          document.getElementById("customSleepInput").value = "";
+          sleepTimerModalEl.classList.remove("open");
+        });
       }
 
       function renderLocalTracks(autoPlayIdx = -1) {
         const box = document.getElementById("localTrackList");
         if (!box) return;
         if (autoPlayIdx >= 0 && localTracks[autoPlayIdx]) currentTrackIdx = autoPlayIdx;
+        syncVinylCover();
         if (!localTracks.length) {
           box.innerHTML = '<div class="muted" style="text-align:center; padding:14px 0;">暂无音乐</div>';
           document.getElementById("playerNowTitle").textContent = "未播放任何歌曲";
@@ -2777,11 +2722,10 @@
           return;
         }
         box.innerHTML = localTracks.map((t, i) => `
-          <div class="track-item ${i === currentTrackIdx ? "active" : ""}" data-tidx="${i}">
+          <div class="track-item ${i === currentTrackIdx ? "active" : ""}" data-tidx="${i}" draggable="true">
+            <span class="track-mini-cover">${t.coverDataUrl ? `<img src="${t.coverDataUrl}" alt="封面" />` : "♪"}</span>
             <span class="track-name-text">${esc(t.name)}</span>
             <div class="track-actions">
-              <button type="button" class="track-act-btn" data-move="up" data-idx="${i}" title="上移" ${i === 0 ? "disabled" : ""}>↑</button>
-              <button type="button" class="track-act-btn" data-move="down" data-idx="${i}" title="下移" ${i === localTracks.length - 1 ? "disabled" : ""}>↓</button>
               <button type="button" class="track-act-btn del-btn" data-del="${i}" title="删除">✕</button>
             </div>
           </div>
@@ -2800,6 +2744,7 @@
           userIntendedPlaying = true;
           localAudioPlayer.play().catch(() => {});
           document.getElementById("playerNowTitle").textContent = `正在播放：${localTracks[autoPlayIdx].name}`;
+          syncVinylCover();
           syncPlayButtonState();
           saveAudioPlaybackState(true, true);
         }
@@ -2823,6 +2768,7 @@
                   type: (safeBlob && safeBlob.type) || r.type || "audio/mpeg",
                   blob: safeBlob,
                   url: resolvedUrl,
+                  coverDataUrl: r.coverDataUrl || "",
                   order: r.order ?? idx
                 };
               });
@@ -2925,7 +2871,167 @@
         if (files.length) addLocalAudioBatch(files);
       });
 
+      let pendingCoverTrackIdx = -1;
+      const trackCoverInput = document.getElementById("trackCoverInput");
+      if (trackCoverInput) {
+        trackCoverInput.addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          e.target.value = "";
+          if (!file || pendingCoverTrackIdx < 0 || !localTracks[pendingCoverTrackIdx]) return;
+          const idx = pendingCoverTrackIdx;
+          pendingCoverTrackIdx = -1;
+          try {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const img = new Image();
+              const reader = new FileReader();
+              reader.onload = () => { img.src = reader.result; };
+              reader.onerror = reject;
+              img.onload = () => {
+                const maxSide = 400;
+                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const canvas = document.createElement("canvas");
+                canvas.width = w; canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL("image/jpeg", 0.85));
+              };
+              img.onerror = reject;
+              reader.readAsDataURL(file);
+            });
+            localTracks[idx].coverDataUrl = dataUrl;
+            await dbPutTrack({
+              id: localTracks[idx].id,
+              name: localTracks[idx].name,
+              type: localTracks[idx].type || (localTracks[idx].blob && localTracks[idx].blob.type) || "audio/mpeg",
+              blob: localTracks[idx].blob || null,
+              url: localTracks[idx].blob ? "" : (localTracks[idx].url || ""),
+              coverDataUrl: dataUrl,
+              order: localTracks[idx].order ?? idx
+            });
+            renderLocalTracks(-1);
+            syncVinylCover();
+            showToast("已设置并保存专辑封面");
+          } catch (err) {
+            showToast("封面读取失败，请换一张图片");
+          }
+        });
+      }
+
+      const trackListEl = document.getElementById("localTrackList");
+      let dragSrcIdx = -1;
+      let touchDragActive = false;
+      let touchDragSuppressClick = false;
+      let touchHoldTimer = null;
+      let touchOverIdx = -1;
+
+      async function reorderTrackItems(fromIdx, toIdx) {
+        if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx || fromIdx >= localTracks.length || toIdx >= localTracks.length) return;
+        const [moved] = localTracks.splice(fromIdx, 1);
+        localTracks.splice(toIdx, 0, moved);
+        if (currentTrackIdx === fromIdx) {
+          currentTrackIdx = toIdx;
+        } else if (fromIdx < currentTrackIdx && toIdx >= currentTrackIdx) {
+          currentTrackIdx--;
+        } else if (fromIdx > currentTrackIdx && toIdx <= currentTrackIdx) {
+          currentTrackIdx++;
+        }
+        await dbSyncOrders();
+        saveAudioPlaybackState(true);
+        renderLocalTracks(-1);
+      }
+
+      if (trackListEl) {
+        trackListEl.addEventListener("dragstart", (e) => {
+          const item = e.target.closest(".track-item[data-tidx]");
+          if (!item) return;
+          dragSrcIdx = Number(item.dataset.tidx);
+          item.classList.add("is-dragging");
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(dragSrcIdx));
+          }
+        });
+        trackListEl.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          const overItem = e.target.closest(".track-item[data-tidx]");
+          trackListEl.querySelectorAll(".track-item.drag-over").forEach((el) => {
+            if (el !== overItem) el.classList.remove("drag-over");
+          });
+          if (overItem && Number(overItem.dataset.tidx) !== dragSrcIdx) {
+            overItem.classList.add("drag-over");
+          }
+        });
+        trackListEl.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          const overItem = e.target.closest(".track-item[data-tidx]");
+          trackListEl.querySelectorAll(".track-item").forEach((el) => el.classList.remove("is-dragging", "drag-over"));
+          if (!overItem || dragSrcIdx < 0) { dragSrcIdx = -1; return; }
+          const toIdx = Number(overItem.dataset.tidx);
+          const fromIdx = dragSrcIdx;
+          dragSrcIdx = -1;
+          await reorderTrackItems(fromIdx, toIdx);
+        });
+        trackListEl.addEventListener("dragend", () => {
+          dragSrcIdx = -1;
+          trackListEl.querySelectorAll(".track-item").forEach((el) => el.classList.remove("is-dragging", "drag-over"));
+        });
+
+        // 移动端 WebView 长按上下拖拽排序兼容
+        trackListEl.addEventListener("touchstart", (e) => {
+          if (e.target.closest("[data-del]")) return;
+          const item = e.target.closest(".track-item[data-tidx]");
+          if (!item || localTracks.length < 2) return;
+          clearTimeout(touchHoldTimer);
+          touchDragActive = false;
+          const startIdx = Number(item.dataset.tidx);
+          touchHoldTimer = setTimeout(() => {
+            touchDragActive = true;
+            touchDragSuppressClick = true;
+            dragSrcIdx = startIdx;
+            touchOverIdx = startIdx;
+            item.classList.add("is-dragging");
+          }, 240);
+        }, { passive: true });
+        trackListEl.addEventListener("touchmove", (e) => {
+          if (!touchDragActive) {
+            clearTimeout(touchHoldTimer);
+            return;
+          }
+          e.preventDefault();
+          const t = e.touches[0];
+          const elUnder = document.elementFromPoint(t.clientX, t.clientY);
+          const overItem = elUnder ? elUnder.closest(".track-item[data-tidx]") : null;
+          trackListEl.querySelectorAll(".track-item.drag-over").forEach((el) => el.classList.remove("drag-over"));
+          if (overItem) {
+            touchOverIdx = Number(overItem.dataset.tidx);
+            if (touchOverIdx !== dragSrcIdx) overItem.classList.add("drag-over");
+          }
+        }, { passive: false });
+        const finishTouchDrag = async () => {
+          clearTimeout(touchHoldTimer);
+          if (!touchDragActive) return;
+          touchDragActive = false;
+          const fromIdx = dragSrcIdx;
+          const toIdx = touchOverIdx;
+          dragSrcIdx = -1;
+          touchOverIdx = -1;
+          trackListEl.querySelectorAll(".track-item").forEach((el) => el.classList.remove("is-dragging", "drag-over"));
+          await reorderTrackItems(fromIdx, toIdx);
+        };
+        trackListEl.addEventListener("touchend", finishTouchDrag);
+        trackListEl.addEventListener("touchcancel", finishTouchDrag);
+      }
+
       document.getElementById("localTrackList").addEventListener("click", async (e) => {
+        if (touchDragSuppressClick) { touchDragSuppressClick = false; return; }
+        const coverBtn = e.target.closest("[data-cover]");
+        if (coverBtn) {
+          e.stopPropagation();
+          pendingCoverTrackIdx = Number(coverBtn.dataset.cover);
+          if (trackCoverInput) trackCoverInput.click();
+          return;
+        }
         const moveBtn = e.target.closest("[data-move]");
         if (moveBtn) {
           e.stopPropagation();
@@ -2986,26 +3092,37 @@
 
       document.getElementById("btnAudioPrev").addEventListener("click", () => playRelative(-1));
       document.getElementById("btnAudioNext").addEventListener("click", () => playRelative(1));
-      btnAudioToggle.addEventListener("click", () => {
-        if (!localTracks.length) return showToast("请先导入本地音乐");
-        if (currentTrackIdx < 0) { renderLocalTracks(0); return; }
-        if (localAudioPlayer.paused) {
-          if (!localAudioPlayer.src && localTracks[currentTrackIdx]) {
-            localAudioPlayer.src = resolvePlayableTrackUrl(localTracks[currentTrackIdx]);
+      if (btnAudioToggle) {
+        btnAudioToggle.addEventListener("click", () => {
+          if (!localTracks.length) return showToast("请先导入本地音乐");
+          if (currentTrackIdx < 0) { renderLocalTracks(0); return; }
+          if (localAudioPlayer.paused) {
+            if (!localAudioPlayer.src && localTracks[currentTrackIdx]) {
+              localAudioPlayer.src = resolvePlayableTrackUrl(localTracks[currentTrackIdx]);
+            }
+            const saved = readSavedAudioState();
+            if (localAudioPlayer.currentTime === 0 && (pendingRestoreTime > 0 || (saved && saved.currentTime > 0))) {
+              applySeekTimeSafely(pendingRestoreTime > 0 ? pendingRestoreTime : saved.currentTime);
+            }
+            userIntendedPlaying = true;
+            localAudioPlayer.play().catch(() => {});
+          } else {
+            userIntendedPlaying = false;
+            localAudioPlayer.pause();
           }
-          const saved = readSavedAudioState();
-          if (localAudioPlayer.currentTime === 0 && (pendingRestoreTime > 0 || (saved && saved.currentTime > 0))) {
-            applySeekTimeSafely(pendingRestoreTime > 0 ? pendingRestoreTime : saved.currentTime);
-          }
-          userIntendedPlaying = true;
-          localAudioPlayer.play().catch(() => {});
-        } else {
-          userIntendedPlaying = false;
-          localAudioPlayer.pause();
-        }
-        syncPlayButtonState();
-        saveAudioPlaybackState(true, userIntendedPlaying);
-      });
+          syncPlayButtonState();
+          saveAudioPlaybackState(true, userIntendedPlaying);
+        });
+      }
+      const vinylWrapperEl = document.getElementById("vinylWrapper");
+      if (vinylWrapperEl && trackCoverInput) {
+        vinylWrapperEl.title = "点击为当前歌曲更换封面";
+        vinylWrapperEl.addEventListener("click", () => {
+          if (currentTrackIdx < 0 || !localTracks[currentTrackIdx]) return;
+          pendingCoverTrackIdx = currentTrackIdx;
+          trackCoverInput.click();
+        });
+      }
 
       if (!localAudioPlayer.__moodBound) {
         localAudioPlayer.__moodBound = true;
@@ -3116,220 +3233,6 @@
       } else {
         initAudioFromDB();
       }
-
-      // === Tab 3: 时光信箱 ===
-      let readingLetterId = null;
-      function diffDays(fromStr, toStr) {
-        if (!fromStr || !toStr) return 0;
-        const a = new Date(fromStr + "T00:00:00").getTime();
-        const b = new Date(toStr + "T00:00:00").getTime();
-        if (Number.isNaN(a) || Number.isNaN(b)) return 0;
-        return Math.ceil((b - a) / 86400000);
-      }
-      function renderLetters() {
-        const box = document.getElementById("letterList");
-        const list = Array.isArray(state.letters) ? state.letters : [];
-        if (!list.length) {
-          box.innerHTML = `
-            <div class="mailbox-empty-wrap">
-              <div class="vintage-envelope" aria-hidden="true">
-                <div class="vintage-seal">封</div>
-              </div>
-              <div class="mailbox-empty-quote">「时间的风里，还没有寄出的信」</div>
-              <div class="muted">点击右下角 ✍️ 写下第一封寄往未来的信</div>
-            </div>
-          `;
-          return;
-        }
-        let fixedLegacyId = false;
-        list.forEach((l, idx) => {
-          if (l && !l.id) {
-            l.id = "lt_legacy_" + idx + "_" + Date.now();
-            fixedLegacyId = true;
-          }
-        });
-        if (fixedLegacyId) saveState();
-        box.innerHTML = `<div class="envelope-stack">` + list.map((l) => {
-          const remain = diffDays(todayStr, l.unlockDate);
-          const unlocked = remain <= 0;
-          return `
-            <div class="postcard-item" role="button" tabindex="0" style="cursor:pointer;" data-lid="${esc(l.id)}">
-              <div class="postcard-airmail-bar" style="pointer-events:none;"></div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-right:4px;">
-                <strong style="font-size:14px;">${unlocked ? "📬" : "✉️"} 致：${esc(l.recipient || "未来的自己")}</strong>
-                <span class="letter-badge ${unlocked ? "unlocked" : ""}">${unlocked ? "已到期 · 点击拆封" : `距拆封还有 ${remain} 天`}</span>
-              </div>
-              <div class="muted" style="font-size:11.5px; padding-right:42px;">封存于 ${esc(l.createdDate || "未知日期")} · 解锁日 ${esc(l.unlockDate || todayStr)}</div>
-              ${unlocked ? "" : '<div class="wax-seal-badge" style="pointer-events:none;" title="火漆封存中">封</div>'}
-            </div>
-          `;
-        }).join("") + `</div>`;
-      }
-
-      function formatCnDate(dStr) {
-        if (!dStr || !/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return "请选择有效日期";
-        const [y, m, d] = dStr.split("-");
-        return `${y}年${Number(m)}月${Number(d)}日`;
-      }
-
-      function setLetterUnlockDate(dStr, activeBtn = null) {
-        const dateEl = document.getElementById("letterUnlockDate");
-        const manualEl = document.getElementById("letterUnlockManual");
-        const previewEl = document.getElementById("letterSealPreview");
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
-          dateEl.value = dStr;
-          manualEl.value = dStr;
-          previewEl.textContent = `📮 封存至：${formatCnDate(dStr)}`;
-        } else {
-          previewEl.textContent = "📮 封存至：请输入正确格式（如 2028-12-10）";
-        }
-        document.querySelectorAll("#letterQuickDates .letter-date-pill").forEach((b) => {
-          b.classList.toggle("active", b === activeBtn);
-        });
-      }
-
-      document.getElementById("letterQuickDates").addEventListener("click", (e) => {
-        const pill = e.target.closest(".letter-date-pill");
-        if (!pill) return;
-        let targetDate = todayStr;
-        if (pill.dataset.months) {
-          targetDate = addMonths(todayStr, Number(pill.dataset.months));
-        } else if (pill.dataset.years) {
-          targetDate = addMonths(todayStr, Number(pill.dataset.years) * 12);
-        }
-        setLetterUnlockDate(targetDate, pill);
-      });
-
-      document.getElementById("letterUnlockDate").addEventListener("change", (e) => {
-        if (e.target.value) setLetterUnlockDate(e.target.value, null);
-      });
-
-      document.getElementById("letterUnlockManual").addEventListener("input", (e) => {
-        const raw = e.target.value.trim().replace(/[/.]/g, "-");
-        const m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-        if (m) {
-          const norm = `${m[1]}-${pad(Number(m[2]))}-${pad(Number(m[3]))}`;
-          document.getElementById("letterUnlockDate").value = norm;
-          document.getElementById("letterSealPreview").textContent = `📮 封存至：${formatCnDate(norm)}`;
-          document.querySelectorAll("#letterQuickDates .letter-date-pill").forEach((b) => b.classList.remove("active"));
-        } else {
-          document.getElementById("letterSealPreview").textContent = "📮 封存至：请输入正确格式（如 2028-12-10）";
-        }
-      });
-
-      document.getElementById("btnOpenWriteLetter").addEventListener("click", () => {
-        document.getElementById("letterRecipient").value = "未来的自己";
-        const defaultDate = addMonths(todayStr, 1);
-        const firstPill = document.querySelector('#letterQuickDates .letter-date-pill[data-months="1"]');
-        setLetterUnlockDate(defaultDate, firstPill);
-        document.getElementById("letterContent").value = "";
-        document.getElementById("letterModal").classList.add("open");
-      });
-      document.getElementById("btnCancelLetter").addEventListener("click", () => document.getElementById("letterModal").classList.remove("open"));
-      document.getElementById("btnSaveLetter").addEventListener("click", () => {
-        const recipient = document.getElementById("letterRecipient").value.trim() || "未来的自己";
-        const unlockDate = document.getElementById("letterUnlockDate").value || addMonths(todayStr, 1);
-        const content = stripInvisibleChars(document.getElementById("letterContent").value).trim();
-        if (!content) return showToast("请先写点内容再封存");
-        state.letters = state.letters || [];
-        state.letters.unshift({ id: "lt_" + Date.now(), recipient, createdDate: todayStr, unlockDate, content });
-        if (!saveState()) return;
-        document.getElementById("letterModal").classList.remove("open");
-        renderLetters();
-        showToast(`已封存！将于 ${unlockDate} 解锁`);
-      });
-
-      function deleteLetterById(letterId) {
-        if (!letterId) return;
-        if (!confirm("确定要删除这封信吗？")) return;
-        state.letters = (Array.isArray(state.letters) ? state.letters : []).filter((x) => x && String(x.id) !== String(letterId));
-        if (!saveState()) return;
-        const readModal = document.getElementById("readLetterModal");
-        if (readModal && readModal.classList.contains("open")) {
-          readModal.classList.remove("open");
-          readModal.setAttribute("aria-hidden", "true");
-        }
-        readingLetterId = null;
-        renderLetters();
-        showToast("已删除该信件");
-      }
-
-      const btnDeleteReadLetter = document.getElementById("btnDeleteReadLetter");
-      if (btnDeleteReadLetter) {
-        btnDeleteReadLetter.addEventListener("click", () => {
-          if (readingLetterId) deleteLetterById(readingLetterId);
-        });
-      }
-
-      let letterLongPressTimer = null;
-      let letterLongPressTriggered = false;
-      const letterListEl = document.getElementById("letterList");
-      letterListEl.addEventListener("pointerdown", (e) => {
-        const card = e.target.closest("[data-lid]");
-        if (!card) return;
-        letterLongPressTriggered = false;
-        clearTimeout(letterLongPressTimer);
-        const lid = String(card.dataset.lid || "");
-        letterLongPressTimer = setTimeout(() => {
-          letterLongPressTriggered = true;
-          deleteLetterById(lid);
-        }, 550);
-      });
-      ["pointerup", "pointercancel", "pointermove"].forEach((evt) => {
-        letterListEl.addEventListener(evt, () => clearTimeout(letterLongPressTimer));
-      });
-
-      document.getElementById("letterList").addEventListener("click", (e) => {
-        if (letterLongPressTriggered) { letterLongPressTriggered = false; return; }
-        try {
-          const card = e.target.closest("[data-lid]");
-          if (!card) return;
-          const targetId = String(card.dataset.lid || "");
-          const list = Array.isArray(state.letters) ? state.letters : [];
-          const letter = list.find((x) => x && String(x.id) === targetId);
-          if (!letter) {
-            console.error("[TimeMailbox] 未找到对应信件 ID:", targetId, "当前列表:", list);
-            alert("未能读取该信件（可能因旧数据缺失 ID），请刷新页面或重新写入。");
-            return;
-          }
-          const remain = diffDays(todayStr, letter.unlockDate);
-          if (remain > 0) return showToast(`还没到解锁时间，还剩 ${remain} 天`);
-          const contentText = letter.content ?? letter.text ?? letter.body;
-          if (contentText === undefined || contentText === null) {
-            console.error("[TimeMailbox] 信件缺少正文内容:", letter);
-            alert("这封信的正文数据缺失，无法正常展示。");
-            return;
-          }
-          readingLetterId = String(letter.id);
-          document.getElementById("readLetterTitle").textContent = `致：${letter.recipient || "未来的自己"}`;
-          document.getElementById("readLetterMeta").innerHTML = `写于 ${esc(letter.createdDate || "未知日期")}<br>启封于 ${esc(letter.unlockDate || todayStr)}`;
-          document.getElementById("readLetterBody").textContent = String(contentText);
-          const readModal = document.getElementById("readLetterModal");
-          if (!readModal) {
-            console.error("[TimeMailbox] 缺少 #readLetterModal 容器");
-            alert("拆信视图加载异常，请刷新重试。");
-            return;
-          }
-          readModal.scrollTop = 0;
-          readModal.setAttribute("aria-hidden", "false");
-          readModal.classList.add("open");
-        } catch (err) {
-          console.error("[TimeMailbox] 拆信过程发生异常:", err);
-          alert("打开信件失败：" + (err && err.message ? err.message : "未知错误"));
-        }
-      });
-      document.getElementById("btnCloseReadLetter").addEventListener("click", () => {
-        const readModal = document.getElementById("readLetterModal");
-        readModal.classList.remove("open");
-        readModal.setAttribute("aria-hidden", "true");
-      });
-      document.getElementById("readLetterModal").addEventListener("click", (e) => {
-        if (e.target.id === "readLetterModal") {
-          e.target.classList.remove("open");
-          e.target.setAttribute("aria-hidden", "true");
-        }
-      });
-
 
       // === Tab 4: 我的（资料、夜间模式、备份） ===
       let draftAvatar = "🌿", draftAvatarImg = "";
@@ -3576,7 +3479,7 @@
         loadDateIntoForm(todayStr);
         renderHome();
         renderWall();
-        renderLetters();
+       
         renderProfile();
         showToast(`恢复成功：${state.entries.length} 条日记，${imagesToStore.length} 张图片`);
         return true;
@@ -3637,7 +3540,7 @@
 
       // 安卓系统返回键兼容
       window.handleAndroidBackPress = function () {
-        const openModals = document.querySelectorAll(".modal-backdrop.open, .lightbox-backdrop.open, .pd-backdrop.open, .poster-glass-backdrop.open, .letter-fullscreen-backdrop.open");
+        const openModals = document.querySelectorAll(".modal-backdrop.open, .lightbox-backdrop.open, .pd-backdrop.open");
         if (openModals.length > 0) {
           openModals.forEach((m) => m.classList.remove("open"));
           return true;

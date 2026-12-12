@@ -13,14 +13,18 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 
 /**
  * 系统媒体控制（锁屏 / 通知栏 / 下拉控制中心）。
  *
- * 网页里的 <audio> 状态通过 JSBridge.updateNowPlaying(...) 传进来，这里维护一个
- * MediaSession + MediaStyle 通知：锁屏和控制中心会显示歌名，并支持播放 / 暂停。
- * 用户在系统界面点暂停时，回调到 Activity，再由 Activity 调网页的
- * window.onMediaControl("pause") 真正暂停 <audio>，形成闭环。
+ * 生命周期：
+ *   1. Activity onCreate() 调 activate() —— MediaSession 立刻创建并 setActive(true)，
+ *      同时写入一个 STATE_NONE 的 PlaybackState，让系统把这个 App 注册成媒体应用。
+ *   2. 网页每次播放 / 暂停 / 切歌 / 拖动进度，都会通过 AndroidBridge.updateNowPlaying(...)
+ *      把歌名、时长、播放状态传进来，这里同步刷新 MediaMetadata、PlaybackState 与通知。
+ *   3. 用户在锁屏 / 通知栏点按钮，走 MediaSession.Callback 或 MediaActionReceiver，
+ *      再回调网页的 window.handleNativeMediaAction("next" / "prev" / "play" / "pause")。
  */
 class NowPlaying(private val context: Context) {
 
@@ -31,6 +35,9 @@ class NowPlaying(private val context: Context) {
     private var subtitle = ""
     private var positionMs = 0L
     private var durationMs = 0L
+
+    /** 是否已经收到过真实曲目；没有曲目时不要发一条「心语 MoodNote」的假通知。 */
+    private var hasContent = false
 
     /** 由 MainActivity 注入：把系统指令转发给网页。 */
     var onControl: ((String) -> Unit)? = null
@@ -83,6 +90,28 @@ class NowPlaying(private val context: Context) {
     }
 
     /**
+     * App 启动时立刻调用：创建 MediaSession 并激活。
+     *
+     * 这一步不能等第一次 updateNowPlaying，否则系统媒体面板在本 App 还没播放时
+     * 根本不知道它支持媒体控制；先 setActive(true) 并给出 STATE_NONE，播放时再切状态。
+     */
+    fun activate() {
+        runOnMain {
+            try {
+                val s = ensureSession()
+                s.isActive = true
+                s.setPlaybackState(
+                    PlaybackState.Builder()
+                        .setActions(mediaActions())
+                        .setState(PlaybackState.STATE_NONE, 0L, 0f)
+                        .build()
+                )
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /**
      * 网页播放状态变化时调用（可能在 JS 桥线程上）。
      * 所有与 MediaSession / 通知相关的操作都切回主线程执行。
      */
@@ -93,11 +122,12 @@ class NowPlaying(private val context: Context) {
         posMs: Long,
         durMs: Long
     ) {
-        title = if (newTitle.trim().isEmpty()) "心语 MoodNote" else newTitle.trim()
+        title = if (newTitle.trim().isEmpty()) "本地音乐" else newTitle.trim()
         subtitle = newSubtitle
         playing = isPlaying
-        positionMs = posMs
-        durationMs = durMs
+        positionMs = posMs.coerceAtLeast(0L)
+        durationMs = durMs.coerceAtLeast(0L)
+        hasContent = true
         runOnMain {
             try {
                 applyState()
@@ -106,8 +136,19 @@ class NowPlaying(private val context: Context) {
         }
     }
 
+    /** 通知权限刚被授予时调用：把之前因为没权限而没显示出来的通知补发一次。 */
+    fun refresh() {
+        runOnMain {
+            try {
+                if (hasContent) applyState()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     fun release() {
         runOnMain {
+            hasContent = false
             try {
                 session?.isActive = false
                 session?.release()
@@ -121,7 +162,10 @@ class NowPlaying(private val context: Context) {
         }
     }
 
+    /** 播放 / 暂停 / 切歌都走这里：metadata + playbackState + 通知一次同步。 */
     private fun applyState() {
+        if (!hasContent) return
+
         val s = ensureSession()
         val metadata = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
@@ -131,21 +175,29 @@ class NowPlaying(private val context: Context) {
         s.setMetadata(metadata)
 
         val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
-        val actions = PlaybackState.ACTION_PLAY or
-            PlaybackState.ACTION_PAUSE or
-            PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_SKIP_TO_NEXT or
-            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-            PlaybackState.ACTION_STOP
         val playbackState = PlaybackState.Builder()
-            .setActions(actions)
-            .setState(state, positionMs, if (playing) 1f else 0f)
+            .setActions(mediaActions())
+            .setState(
+                state,
+                positionMs,
+                if (playing) 1f else 0f,
+                SystemClock.elapsedRealtime()
+            )
             .build()
         s.setPlaybackState(playbackState)
         s.isActive = true
 
         postNotification()
     }
+
+    /** 系统媒体面板可用的按钮集合。 */
+    private fun mediaActions(): Long =
+        PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or
+            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackState.ACTION_STOP
 
     private fun ensureSession(): MediaSession {
         val existing = session
@@ -158,6 +210,8 @@ class NowPlaying(private val context: Context) {
                 MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
                     MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
             )
+            // 点下拉控制中心 / 锁屏的媒体卡片时回到 App，不重建 WebView
+            s.setSessionActivity(openApp())
         } catch (e: Exception) {
         }
         s.isActive = true
@@ -166,6 +220,7 @@ class NowPlaying(private val context: Context) {
     }
 
     private fun postNotification() {
+        if (!hasContent) return
         val s = session ?: return
         try {
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -214,6 +269,8 @@ class NowPlaying(private val context: Context) {
                 .setContentIntent(openApp())
                 .setShowWhen(false)
                 .setOngoing(playing)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .apply { for (a in actions) addAction(a) }
                 .setStyle(
@@ -239,7 +296,9 @@ class NowPlaying(private val context: Context) {
 
     private fun openApp(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

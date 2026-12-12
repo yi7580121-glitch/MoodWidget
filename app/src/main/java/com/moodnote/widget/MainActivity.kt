@@ -56,6 +56,9 @@ class MainActivity : Activity() {
     @Volatile
     private var pageReady = false
 
+    /** Android 13+ 通知权限只主动申请一次，避免每次状态同步都弹窗。 */
+    private var notificationPermissionAsked = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -150,6 +153,8 @@ class MainActivity : Activity() {
         super.onResume()
         // 每次进入 App（含从桌面卡片点开）都强制把原生最新数据塞给网页
         pushToWeb()
+        // 从系统设置里打开通知权限后回到 App，补发一次媒体通知
+        nowPlaying?.refresh()
     }
 
     /**
@@ -256,8 +261,10 @@ class MainActivity : Activity() {
         durationMs: Int
     ) {
         try {
+            // 先把权限要下来：Android 13+ 没有 POST_NOTIFICATIONS 时，
+            // MediaStyle 通知会被系统静默丢弃，下拉控制中心也就看不到播放卡片。
+            requestNotificationPermissionIfNeeded()
             nowPlaying?.update(title, subtitle, playing, positionMs.toLong(), durationMs.toLong())
-            if (playing) requestNotificationPermissionIfNeeded()
         } catch (e: Exception) {
         }
     }
@@ -280,6 +287,8 @@ class MainActivity : Activity() {
      */
     private fun setupNowPlaying() {
         val np = NowPlaying(this)
+        // 关键：App 一启动就创建并激活 MediaSession，而不是等第一首歌播放。
+        np.activate()
         np.onControl = { action ->
             val mapped = when (action) {
                 "next" -> "next"
@@ -314,18 +323,36 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Android 13+ 显示媒体通知需要通知权限，播放时再按需申请一次。 */
+    /** Android 13+ 显示媒体通知需要通知权限，首次上报播放状态时动态申请一次。 */
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < 33) return
+        if (notificationPermissionAsked) return
         runOnUiThread {
             try {
                 val granted = checkSelfPermission("android.permission.POST_NOTIFICATIONS") ==
                     PackageManager.PERMISSION_GRANTED
-                if (!granted) {
+                if (granted) {
+                    notificationPermissionAsked = true
+                } else {
+                    notificationPermissionAsked = true
                     requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), REQ_NOTIFY)
                 }
             } catch (e: Exception) {
             }
+        }
+    }
+
+    /** 通知权限结果：授予后立刻补发媒体通知，否则第一条播放通知会永久缺失。 */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFY) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) nowPlaying?.refresh()
         }
     }
 
