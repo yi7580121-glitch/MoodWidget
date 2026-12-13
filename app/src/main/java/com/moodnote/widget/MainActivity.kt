@@ -16,6 +16,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -61,6 +62,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 键盘弹起时把整个 WebView 往上顶（而不是压缩网页高度），
+        // 避免网页里的日记编辑框被软键盘盖住。与 Manifest 里的
+        // android:windowSoftInputMode="adjustPan" 保持一致，这里再显式设一次，
+        // 防止某些机型 / 主题把 Manifest 的设置覆盖掉。
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
 
         // 页面底色 #F1EDE4，避免加载瞬间黑屏/白屏
         val pageBg = 0xFFF1EDE4.toInt()

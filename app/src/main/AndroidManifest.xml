@@ -20,6 +20,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!--
+          v19.1 键盘遮挡修复：adjustPan 让软键盘弹起时整体上移 WebView，
+          而不是压缩网页可视高度导致编辑框被盖住 / 排版错乱。
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

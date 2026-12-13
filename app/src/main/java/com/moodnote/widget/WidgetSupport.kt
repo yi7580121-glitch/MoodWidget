@@ -13,6 +13,46 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * 只保留「当天第一段核心日记」用于桌面卡片显示。
+ *
+ * 网页在「再次补充保存」时会把新内容拼到原文末尾，形如：
+ *   今天天气很好
+ *   🕒 15:34 追加
+ *   又吃了一块蛋糕
+ * 桌面组件绝不能显示追加部分：遇到「15:34 追加 / 🕒 15:34 追加 /
+ * [15:34 追加]」等时间标签，或出现独立的「追加」字样，立即截断。
+ * 全角冒号、无空格、带 emoji / 方括号等变体一并处理。
+ */
+internal fun firstDiarySegment(note: String): String {
+    if (note.isEmpty()) return ""
+    val text = note.replace("\r\n", "\n").replace('\r', '\n')
+    var cut = text.length
+
+    // 1) 带时间戳的追加标记：15:34 追加 / 🕒 15:34 追加 / [15:34 追加] / ✏️ 9:05 追加
+    val timeAppend = Regex("""(?:🕒\s*|✏️\s*|\[)?\s*\d{1,2}[:：]\d{2}\s*追加\]?""")
+    timeAppend.find(text)?.let { cut = minOf(cut, it.range.first) }
+
+    // 2) 独立成行的裸「追加」标记（旧格式），如「追加：今天又…」
+    //    只认行首，避免把「今天没有追加内容」这类正常句子误截断。
+    var offset = 0
+    for (line in text.split('\n')) {
+        val trimmed = line.trim()
+        if (trimmed == "追加" || trimmed.startsWith("追加：") ||
+            trimmed.startsWith("追加:") || trimmed.startsWith("追加 ") ||
+            trimmed.startsWith("🕒 追加")
+        ) {
+            val marker = if (trimmed.startsWith("🕒 追加")) "🕒" else "追加"
+            val at = offset + line.indexOf(marker)
+            if (at in 0 until cut) cut = at
+            break
+        }
+        offset += line.length + 1
+    }
+
+    return text.substring(0, cut).trim()
+}
+
+/**
  * 三个桌面小组件共用的渲染与刷新逻辑。
  *
  * 三种布局：
@@ -112,13 +152,13 @@ object WidgetSupport {
         widgetId: Int
     ) {
         val preview = MoodStorage.latestPreview(context)
-        // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切
-        val note = preview?.note
-            ?.replace("\r", "")
-            ?.replace("\n", " ")
-            ?.replace("\u3000", " ")
-            ?.trim()
-            .orEmpty()
+        // v19.1：只取「追加」之前的第一段核心日记，追加内容一律不上桌面卡片。
+        // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切。
+        val note = firstDiarySegment(preview?.note.orEmpty())
+            .replace("\r", "")
+            .replace("\n", " ")
+            .replace("\u3000", " ")
+            .trim()
         val size = memorySize(context, manager, widgetId)
         val side = memorySidePx(context, size, note.length)
 

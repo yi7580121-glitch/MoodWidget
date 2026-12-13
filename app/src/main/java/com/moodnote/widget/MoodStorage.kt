@@ -248,7 +248,8 @@ object MoodStorage {
         val json = org.json.JSONObject()
             .put("date", day)
             .put("mood", mood)
-            .put("note", note)
+            // v19.1：入库时就只留第一段，追加内容不进入桌面快照
+            .put("note", firstDiarySegment(note))
             .put("thumb", thumbPath)
             .put("time", nowTime())
             .put("ts", System.currentTimeMillis())
