@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v16.6 · 极简个人日记本</title>
+  <title>心语 MoodNote v18.8 · 极简个人日记本</title>
+  <!-- 拖拽排序库走本地 assets：App 离线运行，CDN 拉不到会直接导致长按拖拽失效 -->
+  <script src="Sortable.min.js"></script>
   <style>
     :root {
       --bg-outer: #DCE5E2;
@@ -24,9 +26,13 @@
       --danger-text: #A82820;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       background:
         radial-gradient(at 14% 12%, rgba(196, 218, 212, 0.94) 0px, transparent 52%),
@@ -94,6 +100,27 @@
       padding: 13px 14px;
     }
 
+    .home-icon-circle-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .home-icon-circle-btn:active { transform: scale(0.92); }
+    html[data-theme="dark"] .home-icon-circle-btn {
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+    }
     .card-head {
       display: flex; align-items: center; justify-content: space-between;
       gap: 8px; margin-bottom: 12px;
@@ -284,7 +311,7 @@
       position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
       border: 1px solid var(--border-soft); background: var(--bg-subtle); cursor: pointer;
     }
-    .media-grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .media-grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 
     /* 本地音乐播放器 */
     .card.music-card {
@@ -430,6 +457,7 @@
     .vinyl-cover-art img {
       width: 100%;
       height: 100%;
+      border-radius: 50%;
       object-fit: cover;
       display: block;
     }
@@ -564,10 +592,123 @@
       display: flex; flex-direction: column; gap: 12px;
       max-height: 88vh; overflow-y: auto;
     }
+    .media-grid-item {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      contain: layout style;
+    }
+    .media-grid-item.is-grid-dragging,
+    .media-grid-item.sortable-chosen,
+    .media-grid-item.sortable-drag,
+    .media-grid-item.sortable-fallback {
+      will-change: transform;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+      filter: none !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+      opacity: 0.82 !important;
+      z-index: 90 !important;
+    }
+    .media-grid-item.sortable-fallback img {
+      transform: scale(1.05) translate3d(0, 0, 0);
+      will-change: transform;
+    }
+    .media-grid-item.sortable-ghost {
+      opacity: 0.25 !important;
+      box-shadow: none !important;
+    }
+    .pd-backdrop {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-items: center;
+      padding: 18px 16px;
+    }
+    .pd-postcard-card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(10px) saturate(160%);
+      -webkit-backdrop-filter: blur(10px) saturate(160%);
+      border-radius: 22px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      transition: transform 0.2s ease;
+    }
+    html[data-theme="dark"] .pd-postcard-card {
+      background: rgba(24, 28, 38, 0.92);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
     .pd-photo-wrap {
-      width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--bg-subtle);
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      flex-shrink: 0;
     }
     .pd-photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pd-postcard-text {
+      min-height: 92px;
+      padding: 12px 20px;
+      font-size: 14px;
+      line-height: 1.8;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+      text-align: center;
+      white-space: pre-wrap;
+      word-break: break-word;
+      cursor: text;
+      border-radius: 12px;
+      transition: background 0.18s ease;
+    }
+    .pd-postcard-text:hover {
+      background: rgba(0, 0, 0, 0.025);
+    }
+    .pd-postcard-text.is-empty {
+      color: var(--text-muted);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pd-postcard-textarea {
+      min-height: 104px;
+      padding: 12px 20px;
+      font-size: 14px;
+      line-height: 1.8;
+      letter-spacing: 0.02em;
+      text-align: center;
+      white-space: pre-wrap;
+      border: none !important;
+      background: rgba(0, 0, 0, 0.03) !important;
+      box-shadow: none !important;
+      border-radius: 12px;
+      resize: vertical;
+    }
+    html[data-theme="dark"] .pd-postcard-textarea {
+      background: rgba(255, 255, 255, 0.06) !important;
+    }
+    .pd-postcard-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+      flex-shrink: 0;
+    }
+    html[data-theme="dark"] .pd-postcard-footer {
+      border-top-color: rgba(255, 255, 255, 0.08);
+    }
 
     .lightbox-backdrop { flex-direction: column; justify-content: space-between; background: rgba(12,12,12,0.92); z-index: 98; }
     .lightbox-bar { width: 100%; max-width: 480px; display: flex; justify-content: space-between; align-items: center; color: #FFF; font-size: 13px; }
@@ -944,6 +1085,19 @@
       color: var(--text-main);
     }
 
+  
+    /* v18.8: 彻底禁用移动端点击蓝色高亮与长按选中 */
+    .media-grid-item, .media-grid-item img,
+    .deck-card, .deck-card img {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
   </style>
 </head>
 <body>
@@ -957,8 +1111,17 @@
             <div class="muted" id="homeTodayLabel">今天</div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="theme-mini-btn" id="btnQuickDark" title="切换夜间模式">🌙</button>
-            <button type="button" class="btn-soft" id="btnToggleMemoEditor">✍️ 写日记</button>
+            <button type="button" class="home-icon-circle-btn" id="btnQuickDark" title="切换夜间模式" aria-label="切换夜间模式">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </button>
+            <button type="button" class="home-icon-circle-btn" id="btnToggleMemoEditor" title="写日记" aria-label="写日记">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -1279,23 +1442,22 @@
     </div>
   </div>
 
-  <!-- 看图写日记弹窗 -->
+  <!-- 照片详情明信片弹窗 -->
   <div class="pd-backdrop" id="photoDiaryModal">
-    <div class="pd-card">
+    <div class="pd-postcard-card" id="pdPostcardCard">
       <div class="pd-photo-wrap">
         <img id="pdModalImg" src="" alt="日记配图" />
       </div>
-      <div style="display:flex; justify-content:flex-end; align-items:center;">
-        <input type="date" id="pdDateInput" min="1900-01-01" style="width:auto; padding:4px 8px; font-size:12px;" />
-      </div>
-      <textarea id="pdTextarea" style="min-height:92px;" placeholder="写下这一刻的故事或心情..."></textarea>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div id="pdNoteDisplay" class="pd-postcard-text is-empty" tabindex="0" role="button" aria-label="点击编辑文字">点击此处写下这一刻的故事或心情...</div>
+      <textarea id="pdTextarea" class="pd-postcard-textarea" style="display:none;" placeholder="写下这一刻的故事或心情..."></textarea>
+      <div class="pd-postcard-footer">
         <button type="button" id="btnPdDeleteImg" aria-label="删除照片" title="删除照片" style="width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.45); border:1px solid rgba(255,255,255,0.65); color:var(--text-main); border-radius:50%; cursor:pointer; flex-shrink:0;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
         </button>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <button type="button" class="btn-soft" id="btnPdCancel">取消</button>
-          <button type="button" class="btn-soft" id="btnPdSave">保存</button>
+        <input type="date" id="pdDateInput" min="1900-01-01" style="width:auto; padding:4px 8px; font-size:12px; border:none; background:rgba(0,0,0,0.04); box-shadow:none; border-radius:10px;" />
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <button type="button" class="btn-soft" id="btnPdCancel" style="padding:6px 12px;">取消</button>
+          <button type="button" class="btn-soft" id="btnPdSave" style="padding:6px 12px;">保存</button>
         </div>
       </div>
     </div>
@@ -1540,72 +1702,102 @@
         }
       }
 
-      // 桌面小组件同步：date / mood / note / images / image 必须来自同一条记录，
-      // 一次性推给原生，避免「12 号的字 + 11 号的图」。
-      function notifyNativeWidgetSync(latestEntry) {
+      // ===== 桌面小组件同步（v19.0） =====
+      // 关键约束：date / mood / note / image 必须来自**同一条**记录，一次性推给原生。
+      // 这条没有配图时明确推 image:""，原生会删掉旧缩略图并隐藏 ImageView，
+      // 绝不会出现「今天的文字 + 前几天的照片」。
+      let __mnWidgetSyncSeq = 0;
+
+      /** 把第一张配图压成 512px 的 jpeg dataURL，供小组件右侧方图使用。 */
+      function __mnMakeWidgetThumb(src, cb) {
         try {
-          const bridge = window.AndroidBridge;
-          if (!bridge || typeof bridge.syncWidgetData !== "function") return;
-          const sorted = [...state.entries].sort((a, b) => {
-            const d = String(b.date || "").localeCompare(String(a.date || ""));
-            return d !== 0 ? d : String(b.id || "").localeCompare(String(a.id || ""));
-          });
-          const target = latestEntry || sorted[0] || null;
-          const date = target ? String(target.date || todayStr) : todayStr;
-          const mood = target ? String(target.mood || "") : "";
-          const note = target ? String(stripInvisibleChars(target.note || "")).trim().slice(0, 200) : "";
-          const images = target && Array.isArray(target.imageIds) ? target.imageIds.slice() : [];
+          const im = new Image();
+          im.onload = function () {
+            try {
+              const max = 512;
+              const scale = Math.min(max / im.width, max / im.height, 1);
+              const w = Math.max(1, Math.round(im.width * scale));
+              const h = Math.max(1, Math.round(im.height * scale));
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext("2d").drawImage(im, 0, 0, w, h);
+              cb(canvas.toDataURL("image/jpeg", 0.85));
+            } catch (e) {
+              cb("");
+            }
+          };
+          im.onerror = function () { cb(""); };
+          im.src = src;
+        } catch (e) {
+          cb("");
+        }
+      }
 
-          function send(imageDataUrl) {
-            bridge.syncWidgetData(JSON.stringify({
-              id: target ? String(target.id || "") : "",
-              date: date,
-              mood: mood,
-              note: note,
-              images: images,
-              image: imageDataUrl || "",
-              updatedAt: Date.now()
-            }));
+      function __mnPushWidgetPayload(target) {
+        const bridge = window.AndroidBridge;
+        if (!bridge) return;
+        const payload = JSON.stringify({
+          id: target.id || "",
+          date: target.date || todayStr,
+          mood: target.mood || "",
+          note: stripInvisibleChars(target.note || ""),
+          images: Array.isArray(target.imageIds) ? target.imageIds : [],
+          image: target.__thumb || "",
+          tags: Array.isArray(target.tags) ? target.tags : [],
+          updatedAt: Date.now()
+        });
+        try {
+          if (typeof bridge.syncWidgetData === "function") {
+            bridge.syncWidgetData(payload);
+          } else if (typeof bridge.updateWidget === "function") {
+            bridge.updateWidget(payload);
+          } else if (typeof bridge.refreshWidget === "function") {
+            bridge.refreshWidget(payload);
           }
+        } catch (e) {}
+      }
 
-          if (!images.length) {
-            send("");
+      function notifyNativeWidgetSync(latestEntry, attempt) {
+        const seq = ++__mnWidgetSyncSeq;
+        const tries = attempt || 0;
+        try {
+          const sorted = [...state.entries].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+          const target = latestEntry || sorted[0] || null;
+
+          // 一条记录都没有：推空快照，卡片回到「还没有日记」
+          if (!target) {
+            __mnPushWidgetPayload({ date: todayStr, note: "", imageIds: [], __thumb: "" });
             return;
           }
 
-          let tries = 0;
-          function attempt() {
-            const src = getImgSrc(images[0]);
-            if (!src && tries++ < 3) {
-              setTimeout(attempt, 120);
-              return;
-            }
-            if (!src) {
-              send("");
-              return;
-            }
-            try {
-              const im = new Image();
-              im.onload = function () {
-                try {
-                  const max = 512;
-                  const scale = Math.min(max / im.width, max / im.height, 1);
-                  const c = document.createElement("canvas");
-                  c.width = Math.max(1, Math.round(im.width * scale));
-                  c.height = Math.max(1, Math.round(im.height * scale));
-                  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-                  send(c.toDataURL("image/jpeg", 0.86));
-                } catch (e) {
-                  send("");
-                }
-              };
-              im.onerror = function () { send(""); };
-              im.src = src;
-            } catch (e) {
-              send("");
-            }
+          const ids = Array.isArray(target.imageIds) ? target.imageIds.filter(Boolean) : [];
+          const firstId = ids.length ? ids[0] : "";
+
+          // 这条没图：立刻推空图（不借用历史图）
+          if (!firstId) {
+            __mnPushWidgetPayload({ ...target, __thumb: "" });
+            return;
           }
-          attempt();
+
+          const src = getImgSrc(firstId);
+          // 有 imageIds 但 blob 还没从 IndexedDB 恢复：等一等再推，
+          // 否则会被误判成「这条没图」，原生会把照片删掉。
+          if (!src) {
+            if (tries < 8) {
+              setTimeout(function () {
+                if (seq === __mnWidgetSyncSeq) notifyNativeWidgetSync(latestEntry, tries + 1);
+              }, 300);
+            } else {
+              __mnPushWidgetPayload({ ...target, __thumb: "" });
+            }
+            return;
+          }
+
+          __mnMakeWidgetThumb(src, function (thumb) {
+            if (seq !== __mnWidgetSyncSeq) return;
+            __mnPushWidgetPayload({ ...target, __thumb: thumb || "" });
+          });
         } catch (e) {
           console.warn("notifyNativeWidgetSync error:", e);
         }
@@ -2167,10 +2359,11 @@
         if (cropMode === "wall") { wallCropQueue = []; if (wallCroppedCount > 0) processNextWallCrop(); }
         if (cropMode === "diary") diaryCropQueue = [];
       });
-      document.getElementById("btnConfirmCrop").addEventListener("click", () => {
+      document.getElementById("btnConfirmCrop").addEventListener("click", async () => {
         if (!cropImg) return;
         const isRect43 = cropMode === "wall" || cropMode === "diary";
-        const outW = isRect43 ? 1280 : 240, outH = isRect43 ? 960 : 240;
+        const outW = isRect43 ? 1280 : (cropMode === "cover" ? 400 : 240);
+        const outH = isRect43 ? 960 : (cropMode === "cover" ? 400 : 240);
         const out = document.createElement("canvas");
         out.width = outW; out.height = outH;
         const octx = out.getContext("2d");
@@ -2180,8 +2373,34 @@
         const w = cropImg.width * baseScale * cropZoom * ratio;
         const h = cropImg.height * baseScale * cropZoom * ratio;
         octx.drawImage(cropImg, (outW - w) / 2 + cropX * ratio, (outH - h) / 2 + cropY * ratio, w, h);
-        const resultDataUrl = encodeCanvasSmart(out, 0.92);
+        const resultDataUrl = encodeCanvasSmart(out, 0.90);
         cropModal.classList.remove("open");
+
+        if (cropMode === "cover") {
+          const idx = pendingCoverTrackIdx;
+          pendingCoverTrackIdx = -1;
+          if (idx >= 0 && localTracks[idx]) {
+            localTracks[idx].coverDataUrl = resultDataUrl;
+            try {
+              await dbPutTrack({
+                id: localTracks[idx].id,
+                name: localTracks[idx].name,
+                type: localTracks[idx].type || (localTracks[idx].blob && localTracks[idx].blob.type) || "audio/mpeg",
+                blob: localTracks[idx].blob || null,
+                url: localTracks[idx].blob ? "" : (localTracks[idx].url || ""),
+                coverDataUrl: resultDataUrl,
+                order: localTracks[idx].order ?? idx
+              });
+              renderLocalTracks(-1);
+              syncVinylCover();
+              showToast("已裁剪并保存专辑封面");
+            } catch (err) {
+              showToast("封面保存失败，请重试");
+            }
+          }
+          return;
+        }
+
         const imgId = `${cropMode}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
         saveImageToDB(imgId, resultDataUrl).then(() => {
@@ -2190,7 +2409,7 @@
             wallCroppedCount++;
             processNextWallCrop();
           } else if (cropMode === "diary") {
-            pendingDiaryImages.push(imgId);
+            pendingDiaryImages.unshift(imgId);
             renderThumbStrip("diaryThumbStrip", pendingDiaryImages, function onDelThumb(idx) {
               pendingDiaryImages.splice(idx, 1);
               renderThumbStrip("diaryThumbStrip", pendingDiaryImages, onDelThumb);
@@ -2279,7 +2498,31 @@
             });
           });
         });
-        currentWallItems = [...wallRaw, ...diaryRaw].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        function extractImgTs(item) {
+          const m = String(item.imgId || "").match(/_(\d{10,15})(?:_|$)/);
+          return m ? Number(m[1]) : 0;
+        }
+        function getWallItemKey(item) {
+          return String(item.imgId || (item.sourceType === "wall" ? "wall_" + item.sourceIdx : item.photoKey) || "");
+        }
+        // 新追加的配图按日期与时间戳倒序排在最顶部（使用 unshift 插入同日最新图）
+        const diaryOrdered = [];
+        diaryRaw.forEach((d) => diaryOrdered.unshift(d));
+        const baseSorted = [...wallRaw, ...diaryOrdered].sort((a, b) => {
+          const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
+          if (dateCmp !== 0) return dateCmp;
+          return extractImgTs(b) - extractImgTs(a);
+        });
+        if (Array.isArray(state.photoOrder) && state.photoOrder.length) {
+          const orderMap = new Map(state.photoOrder.map((k, idx) => [k, idx]));
+          const newItems = baseSorted.filter((it) => !orderMap.has(getWallItemKey(it)));
+          const orderedExisting = baseSorted
+            .filter((it) => orderMap.has(getWallItemKey(it)))
+            .sort((a, b) => orderMap.get(getWallItemKey(a)) - orderMap.get(getWallItemKey(b)));
+          currentWallItems = [...newItems, ...orderedExisting];
+        } else {
+          currentWallItems = baseSorted;
+        }
 
         const wallEl = document.getElementById("statsPhotoWall");
         if (!currentWallItems.length) {
@@ -2294,8 +2537,8 @@
               </div>
             `).join("")}
           </div>
-          <div class="media-grid-wrap" style="margin-top:14px;">
-            ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" /></div>`).join("")}
+          <div class="media-grid-wrap" id="wallGridWrap" style="margin-top:14px;">
+            ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" draggable="false" decoding="async" /></div>`).join("")}
           </div>
         `;
         const box = document.getElementById("wallDeckBox");
@@ -2316,9 +2559,107 @@
             openPhotoDiaryModal(currentWallItems[idx]);
           });
         });
-        wallEl.querySelectorAll(".media-grid-item").forEach((el) => {
-          el.addEventListener("click", () => openPhotoDiaryModal(currentWallItems[Number(el.dataset.widx)]));
-        });
+
+        // 使用 SortableJS 实现丝滑跟手的长按拖拽排序
+        const gridWrap = document.getElementById("wallGridWrap");
+        if (window.__wallGridSortable) {
+          try { window.__wallGridSortable.destroy(); } catch (e) {}
+          window.__wallGridSortable = null;
+        }
+        if (gridWrap) {
+          if (typeof Sortable !== "undefined" && currentWallItems.length > 1) {
+            window.__wallGridSortable = Sortable.create(gridWrap, {
+              animation: 150,
+              delay: 300,
+              delayOnTouchOnly: true,
+              touchStartThreshold: 6,
+              forceFallback: true,
+              fallbackOnBody: true,
+              fallbackClass: "sortable-fallback",
+              chosenClass: "sortable-chosen",
+              dragClass: "sortable-drag",
+              ghostClass: "sortable-ghost",
+              onStart: (evt) => {
+                if (evt.item) {
+                  evt.item.style.willChange = "transform";
+                  evt.item.style.transform = "translate3d(0, 0, 0)";
+                  evt.item.classList.add("is-grid-dragging");
+                }
+                const fb = document.querySelector(".sortable-fallback");
+                if (fb) {
+                  fb.style.willChange = "transform";
+                }
+                document.body.style.overflow = "hidden";
+                document.documentElement.style.overflow = "hidden";
+                document.body.style.touchAction = "none";
+                if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) {} }
+              },
+              onEnd: (evt) => {
+                if (evt.item) {
+                  evt.item.classList.remove("is-grid-dragging");
+                  evt.item.style.willChange = "";
+                  evt.item.style.transform = "";
+                }
+                document.body.style.overflow = "";
+                document.documentElement.style.overflow = "";
+                document.body.style.touchAction = "";
+                const oldIdx = evt.oldIndex;
+                const newIdx = evt.newIndex;
+                if (typeof oldIdx === "number" && typeof newIdx === "number" && oldIdx !== newIdx) {
+                  const [moved] = currentWallItems.splice(oldIdx, 1);
+                  currentWallItems.splice(newIdx, 0, moved);
+                  state.photoOrder = currentWallItems.map(getWallItemKey);
+                  saveState();
+                  renderWall();
+                  showToast("已更新照片排序");
+                }
+              }
+            });
+          }
+          gridWrap.addEventListener("click", (e) => {
+            const item = e.target.closest(".media-grid-item[data-widx]");
+            if (item) openPhotoDiaryModal(currentWallItems[Number(item.dataset.widx)]);
+          });
+        }
+      }
+
+      function setPostcardReadMode(noteText) {
+        const displayEl = document.getElementById("pdNoteDisplay");
+        const taEl = document.getElementById("pdTextarea");
+        const clean = stripInvisibleChars(noteText || "").trim();
+        if (taEl) {
+          taEl.value = clean;
+          taEl.style.display = "none";
+        }
+        if (displayEl) {
+          displayEl.textContent = clean || "点击此处写下这一刻的故事或心情...";
+          displayEl.classList.toggle("is-empty", !clean);
+          displayEl.style.display = clean ? "block" : "flex";
+        }
+      }
+
+      function syncPhotoModalViewport() {
+        const modal = document.getElementById("photoDiaryModal");
+        const card = document.getElementById("pdPostcardCard");
+        if (!modal || !card || !modal.classList.contains("open")) return;
+        if (window.visualViewport) {
+          const vv = window.visualViewport;
+          const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height));
+          modal.style.height = vv.height + "px";
+          modal.style.top = vv.offsetTop + "px";
+          if (kbHeight > 80) {
+            modal.style.alignItems = "flex-start";
+            card.style.maxHeight = Math.max(220, vv.height - 24) + "px";
+          } else {
+            modal.style.alignItems = "center";
+            card.style.maxHeight = "calc(100dvh - 32px)";
+          }
+        }
+      }
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncPhotoModalViewport);
+        window.visualViewport.addEventListener("scroll", syncPhotoModalViewport);
       }
 
       function openPhotoDiaryModal(item) {
@@ -2338,11 +2679,46 @@
         }
         document.getElementById("pdModalImg").src = pdCurrentSrc;
         document.getElementById("pdDateInput").value = pdCurrentDate;
-        document.getElementById("pdTextarea").value = syncedNote;
-        document.getElementById("photoDiaryModal").classList.add("open");
+        setPostcardReadMode(syncedNote);
+        const modal = document.getElementById("photoDiaryModal");
+        modal.classList.add("open");
+        syncPhotoModalViewport();
       }
 
-      document.getElementById("btnPdCancel").addEventListener("click", () => document.getElementById("photoDiaryModal").classList.remove("open"));
+      const pdDisplayEl = document.getElementById("pdNoteDisplay");
+      const pdTextareaEl = document.getElementById("pdTextarea");
+      if (pdDisplayEl && pdTextareaEl) {
+        pdDisplayEl.addEventListener("click", () => {
+          pdDisplayEl.style.display = "none";
+          pdTextareaEl.style.display = "block";
+          pdTextareaEl.focus();
+          const len = pdTextareaEl.value.length;
+          try { pdTextareaEl.setSelectionRange(len, len); } catch (e) {}
+          setTimeout(() => {
+            syncPhotoModalViewport();
+            pdTextareaEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 160);
+        });
+        pdTextareaEl.addEventListener("focus", () => {
+          setTimeout(() => {
+            syncPhotoModalViewport();
+            pdTextareaEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 220);
+        });
+      }
+
+      function closePhotoDiaryModal() {
+        const modal = document.getElementById("photoDiaryModal");
+        modal.classList.remove("open");
+        modal.style.height = "";
+        modal.style.top = "";
+        modal.style.alignItems = "";
+      }
+
+      document.getElementById("btnPdCancel").addEventListener("click", closePhotoDiaryModal);
+      document.getElementById("photoDiaryModal").addEventListener("click", (e) => {
+        if (e.target.id === "photoDiaryModal") closePhotoDiaryModal();
+      });
       document.getElementById("btnPdDeleteImg").addEventListener("click", async () => {
         if (!confirm("确定要删除这张照片吗？该操作不可恢复。")) return;
         if (pdCurrentRef && pdCurrentRef.sourceType === "wall") {
@@ -2357,7 +2733,7 @@
         }
         if (!saveState()) return;
         renderWall(); renderHome();
-        document.getElementById("photoDiaryModal").classList.remove("open");
+        closePhotoDiaryModal();
         showToast("已删除该图片");
       });
       document.getElementById("btnPdSave").addEventListener("click", () => {
@@ -2371,9 +2747,10 @@
           state.photoNotes[pdCurrentRef.photoKey] = { date, note };
         }
         if (!saveState()) return;
+        setPostcardReadMode(note);
         renderWall();
-        document.getElementById("photoDiaryModal").classList.remove("open");
-        showToast("已保存看图日记");
+        syncPhotoModalViewport();
+        showToast("已保存");
       });
 
       document.getElementById("btnWallInlineHide").addEventListener("click", () => { document.getElementById("wallInlineEditor").style.display = "none"; });
@@ -2512,33 +2889,6 @@
         return null;
       }
 
-      // 把 <audio> 的实时状态上报给原生 MediaSession（锁屏 / 下拉控制中心）。
-      // 该页面本身没有原生媒体桥，必须在这里补上；否则系统永远显示「暂无播放」。
-      let __mnLastMediaKey = "";
-      let __mnLastMediaTs = 0;
-      function __mnReportNowPlaying(force) {
-        try {
-          const bridge = window.AndroidBridge;
-          if (!bridge) return;
-          const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
-          const playing = !localAudioPlayer.paused && !localAudioPlayer.ended;
-          if (!track) {
-            if (force && typeof bridge.clearNowPlaying === "function") bridge.clearNowPlaying();
-            return;
-          }
-          if (typeof bridge.updateNowPlaying !== "function") return;
-          const pos = Math.max(0, Math.round((Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0) * 1000));
-          const dur = Math.max(0, Math.round((Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0) * 1000));
-          const title = String(track.name || "本地音乐");
-          const key = [track.id || title, playing ? 1 : 0, dur, Math.floor(pos / 1000)].join("|");
-          const now = Date.now();
-          if (!force && key === __mnLastMediaKey && now - __mnLastMediaTs < 900) return;
-          __mnLastMediaKey = key;
-          __mnLastMediaTs = now;
-          bridge.updateNowPlaying(title, "本地音乐", playing, pos, dur);
-        } catch (e) {}
-      }
-
       function saveAudioPlaybackState(force = false, overridePlaying = null) {
         const now = Date.now();
         const curTime = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
@@ -2564,7 +2914,45 @@
         const json = JSON.stringify(payload);
         try { sessionStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
         try { localStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
-        __mnReportNowPlaying(force);
+      }
+
+      // ===== 上报给原生：锁屏 / 下拉控制中心的媒体卡片（v19.0） =====
+      // 这份定稿页面本身不通知原生播放状态，MediaSession 永远是空的，
+      // 系统媒体面板就会一直显示「暂无播放」。这里把歌名 / 时长 / 播放状态同步过去。
+      let __mnLastMediaSig = "";
+      let __mnLastMediaTs = 0;
+
+      function __mnReportNowPlaying(force) {
+        const bridge = window.AndroidBridge;
+        if (!bridge) return;
+        const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
+
+        // 没有曲目：撤掉媒体通知，不要把默认文案当成正在播放
+        if (!track) {
+          if (typeof bridge.clearNowPlaying === "function") {
+            try { bridge.clearNowPlaying(); } catch (e) {}
+          }
+          return;
+        }
+
+        const playing = !localAudioPlayer.paused && !localAudioPlayer.ended;
+        const posSec = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
+        const durSec = Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0;
+        const posMs = Math.max(0, Math.round(posSec * 1000));
+        const durMs = Math.max(0, Math.round(durSec * 1000));
+        const title = String(track.name || "本地音乐");
+        const subtitle = "心语 MoodNote · 本地音乐";
+
+        // 每秒最多同步一次，避免 timeupdate 高频刷新通知
+        const sig = title + "|" + (playing ? 1 : 0) + "|" + Math.floor(posMs / 1000) + "|" + Math.round(durMs / 1000);
+        const now = Date.now();
+        if (!force && sig === __mnLastMediaSig && now - __mnLastMediaTs < 900) return;
+        __mnLastMediaSig = sig;
+        __mnLastMediaTs = now;
+
+        if (typeof bridge.updateNowPlaying === "function") {
+          try { bridge.updateNowPlaying(title, subtitle, playing, posMs, durMs); } catch (e) {}
+        }
       }
 
       function applySeekTimeSafely(targetTime) {
@@ -2874,47 +3262,11 @@
       let pendingCoverTrackIdx = -1;
       const trackCoverInput = document.getElementById("trackCoverInput");
       if (trackCoverInput) {
-        trackCoverInput.addEventListener("change", async (e) => {
+        trackCoverInput.addEventListener("change", (e) => {
           const file = e.target.files && e.target.files[0];
           e.target.value = "";
           if (!file || pendingCoverTrackIdx < 0 || !localTracks[pendingCoverTrackIdx]) return;
-          const idx = pendingCoverTrackIdx;
-          pendingCoverTrackIdx = -1;
-          try {
-            const dataUrl = await new Promise((resolve, reject) => {
-              const img = new Image();
-              const reader = new FileReader();
-              reader.onload = () => { img.src = reader.result; };
-              reader.onerror = reject;
-              img.onload = () => {
-                const maxSide = 400;
-                const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-                const w = Math.max(1, Math.round(img.width * scale));
-                const h = Math.max(1, Math.round(img.height * scale));
-                const canvas = document.createElement("canvas");
-                canvas.width = w; canvas.height = h;
-                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL("image/jpeg", 0.85));
-              };
-              img.onerror = reject;
-              reader.readAsDataURL(file);
-            });
-            localTracks[idx].coverDataUrl = dataUrl;
-            await dbPutTrack({
-              id: localTracks[idx].id,
-              name: localTracks[idx].name,
-              type: localTracks[idx].type || (localTracks[idx].blob && localTracks[idx].blob.type) || "audio/mpeg",
-              blob: localTracks[idx].blob || null,
-              url: localTracks[idx].blob ? "" : (localTracks[idx].url || ""),
-              coverDataUrl: dataUrl,
-              order: localTracks[idx].order ?? idx
-            });
-            renderLocalTracks(-1);
-            syncVinylCover();
-            showToast("已设置并保存专辑封面");
-          } catch (err) {
-            showToast("封面读取失败，请换一张图片");
-          }
+          openCropModalWithFile(file, "cover");
         });
       }
 
@@ -3128,9 +3480,15 @@
         localAudioPlayer.__moodBound = true;
         localAudioPlayer.addEventListener("timeupdate", () => {
           saveAudioPlaybackState(false);
+          __mnReportNowPlaying(false);
         });
         localAudioPlayer.addEventListener("seeked", () => {
           saveAudioPlaybackState(true);
+          __mnReportNowPlaying(true);
+        });
+        // 切歌 / 首次拿到时长时把新的标题与总时长同步给原生，媒体面板进度条才对
+        localAudioPlayer.addEventListener("loadedmetadata", () => {
+          __mnReportNowPlaying(true);
         });
         localAudioPlayer.addEventListener("play", () => {
           userIntendedPlaying = true;
@@ -3139,6 +3497,7 @@
           }
           syncPlayButtonState();
           saveAudioPlaybackState(true, true);
+          __mnReportNowPlaying(true);
         });
         localAudioPlayer.addEventListener("pause", () => {
           // 若是切到后台导致的系统暂停，保留 userIntendedPlaying 以便回到前台自动续播
@@ -3147,6 +3506,7 @@
           }
           syncPlayButtonState();
           saveAudioPlaybackState(true, userIntendedPlaying);
+          __mnReportNowPlaying(true);
         });
         localAudioPlayer.addEventListener("ended", () => {
           if (!localTracks.length) return;
@@ -3513,7 +3873,11 @@
       function applyDarkMode(isDark, persist = true) {
         document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
         if (swDarkMode) swDarkMode.checked = isDark;
-        if (btnQuickDark) btnQuickDark.textContent = isDark ? "☀️" : "🌙";
+        if (btnQuickDark) {
+          btnQuickDark.innerHTML = isDark
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+        }
         if (persist) { try { localStorage.setItem(DARK_KEY, isDark ? "1" : "0"); } catch (e) {} }
       }
       let initDark = false;
@@ -3557,7 +3921,13 @@
       loadDateIntoForm(todayStr);
       renderHome();
       renderProfile();
-      initImagesFromDB();
+      // 图片 blob 恢复完之后再同步一次小组件：否则首帧 allImages 还没进缓存，
+      // 会被判定成「这条没图」，卡片上就看不到照片。
+      initImagesFromDB().then(function () {
+        notifyNativeWidgetSync();
+      }).catch(function () {
+        notifyNativeWidgetSync();
+      });
     })();
   </script>
 </body>

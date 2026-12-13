@@ -80,6 +80,9 @@ class MainActivity : Activity() {
 
         // 系统媒体控制（锁屏 / 通知栏 / 控制中心）
         setupNowPlaying()
+        // Android 13+ 的媒体通知必须有通知权限，启动时先要下来，
+        // 否则等用户切到后台播歌时再申请，弹窗会被系统丢弃，通知永远不出现。
+        requestNotificationPermissionIfNeeded()
 
         val settings = wv.settings
         settings.javaScriptEnabled = true
@@ -91,6 +94,14 @@ class MainActivity : Activity() {
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.textZoom = 100
+        // 本地音乐、照片都存在 IndexedDB，日记正文在 localStorage。
+        // file:// 页面要读到这些存储，必须放开本地文件访问，否则覆盖安装后
+        // 会出现「音乐列表空了 / 图片全丢了」的错觉（其实是读不到库）。
+        settings.allowFileAccessFromFileURLs = true
+        settings.allowUniversalAccessFromFileURLs = true
+        // 允许无手势自动续播：回到前台恢复上次播放的音乐时，不会因为
+        // 没有用户点击而被 WebView 静默拦截。
+        settings.mediaPlaybackRequiresUserGesture = false
 
         // 强制不吃缓存：覆盖安装后必须立刻用上 APK 里最新的 assets/index.html，
         // 否则 WebView 可能沿用上一次加载的旧页面，表现为「装了新包却毫无变化」。

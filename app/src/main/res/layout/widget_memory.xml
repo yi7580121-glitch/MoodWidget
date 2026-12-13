@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  备选二：回忆预览（v15.2 重排）
+  备选二：回忆预览（v19.0）
 
   整体是左右两块 2x2：
-    左侧 2x2  日期 + 日记正文（最多两行，超出省略），左对齐、垂直居中
+    左侧 2x2  日期 + 日记正文（最多 4 行，绝不省略号），左对齐、垂直居中
     右侧 2x2  1:1 照片（Kotlin 侧已裁成正方形，centerCrop），无图时显示极简灰色占位
 
-  照片用 wrap_content + 方图：ImageView 量出来就是正方形，
-  4x2 / 4x4 任意尺寸下都不会被拉伸变形。
+  正文不截断：ellipsize="none"，字数再长也不会出现「…」。
+  字号与行数由 WidgetSupport 按卡片实际宽高动态计算（RemoteViews 不支持自动缩放），
+  4x2 时自动缩小字号让长诗句尽量完整，拉到 4x4 会自动放宽行数。
+
+  照片用 wrap_content + 方图：ImageView 量出来就是正方形，任意尺寸都不会被拉伸变形。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_memory_root"
@@ -17,9 +20,9 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingLeft="16dp"
-    android:paddingTop="14dp"
+    android:paddingTop="12dp"
     android:paddingRight="16dp"
-    android:paddingBottom="14dp">
+    android:paddingBottom="12dp">
 
     <!-- ===== 左侧 2x2：文字区 ===== -->
     <LinearLayout
@@ -43,12 +46,13 @@
             android:id="@+id/memory_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:ellipsize="end"
-            android:lineSpacingExtra="4dp"
-            android:maxLines="2"
+            android:layout_marginTop="6dp"
+            android:breakStrategy="simple"
+            android:ellipsize="none"
+            android:lineSpacingExtra="2dp"
+            android:maxLines="4"
             android:textColor="#F0EBE2"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- ===== 右侧 2x2：照片区（正方形，居中裁切） ===== -->

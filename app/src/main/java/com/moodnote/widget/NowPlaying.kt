@@ -39,6 +39,10 @@ class NowPlaying(private val context: Context) {
     /** 是否已经收到过真实曲目；没有曲目时不要发一条「心语 MoodNote」的假通知。 */
     private var hasContent = false
 
+    /** 通知去重：上一次通知的签名与时间，避免每秒重建 MediaStyle 通知。 */
+    private var lastPostSig = ""
+    private var lastPostAt = 0L
+
     /** 由 MainActivity 注入：把系统指令转发给网页。 */
     var onControl: ((String) -> Unit)? = null
 
@@ -140,7 +144,7 @@ class NowPlaying(private val context: Context) {
     fun refresh() {
         runOnMain {
             try {
-                if (hasContent) applyState()
+                if (hasContent) applyState(true)
             } catch (e: Exception) {
             }
         }
@@ -149,6 +153,8 @@ class NowPlaying(private val context: Context) {
     fun release() {
         runOnMain {
             hasContent = false
+            lastPostSig = ""
+            lastPostAt = 0L
             try {
                 session?.isActive = false
                 session?.release()
@@ -163,7 +169,7 @@ class NowPlaying(private val context: Context) {
     }
 
     /** 播放 / 暂停 / 切歌都走这里：metadata + playbackState + 通知一次同步。 */
-    private fun applyState() {
+    private fun applyState(forceNotification: Boolean = false) {
         if (!hasContent) return
 
         val s = ensureSession()
@@ -187,7 +193,7 @@ class NowPlaying(private val context: Context) {
         s.setPlaybackState(playbackState)
         s.isActive = true
 
-        postNotification()
+        postNotification(forceNotification)
     }
 
     /** 系统媒体面板可用的按钮集合。 */
@@ -219,9 +225,16 @@ class NowPlaying(private val context: Context) {
         return s
     }
 
-    private fun postNotification() {
+    private fun postNotification(force: Boolean = false) {
         if (!hasContent) return
         val s = session ?: return
+        // 网页 timeupdate 每秒会上报一次，但通知本身不需要每秒重建：
+        // 只有歌名 / 播放状态变化、或距上次刷新超过 4 秒时才重新发。
+        val sig = title + "|" + subtitle + "|" + playing
+        val now = SystemClock.elapsedRealtime()
+        if (!force && sig == lastPostSig && now - lastPostAt < 4000L) return
+        lastPostSig = sig
+        lastPostAt = now
         try {
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(context, CHANNEL_ID)

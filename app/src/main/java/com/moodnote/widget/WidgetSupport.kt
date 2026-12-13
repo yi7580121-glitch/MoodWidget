@@ -17,7 +17,7 @@ import java.util.Locale
  *
  * 三种布局：
  *   KIND_MINIMAL   「极简留白」 左侧超大时间 + 右侧日期 + 左下角提示
- *   KIND_MEMORY    「回忆预览」 左半 2x2 文字（日期 + 两行正文）+ 右半 2x2 正方形照片
+ *   KIND_MEMORY    「回忆预览」 左半 2x2 文字（日期 + 最多 4 行正文、不省略）+ 右半 2x2 正方形照片
  *   KIND_DASHBOARD 「状态面板」 中间大字「已记录 X 天」+ 左下角信封 + 右下角加号
  *
  * 数据全部来自 SharedPreferences（由网页通过 JSBridge.onDiarySync 回写），
@@ -100,7 +100,7 @@ object WidgetSupport {
      * 备选二：回忆预览。
      *
      * 布局是左右各占一半（4x2 / 4x4 通用）：
-     *   左：日期 + 正文（最多两行，超出省略），左对齐、垂直居中
+     *   左：日期 + 正文（不省略号，最多 4 行起，空间够就自动放宽），左对齐、垂直居中
      *   右：1:1 照片，centerCrop；这一条没有图就整块 GONE，只留极简灰色占位
      *
      * 图文取的是**同一条** DiaryPreview，不存在「12 号的字 + 11 号的图」。
@@ -112,16 +112,20 @@ object WidgetSupport {
         widgetId: Int
     ) {
         val preview = MoodStorage.latestPreview(context)
+        // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切
         val note = preview?.note
+            ?.replace("\r", "")
             ?.replace("\n", " ")
             ?.replace("\u3000", " ")
             ?.trim()
             .orEmpty()
-        val side = memorySidePx(context, manager, widgetId)
+        val size = memorySize(context, manager, widgetId)
+        val side = memorySidePx(context, size, note.length)
 
         if (preview == null) {
             views.setTextViewText(R.id.memory_date, formatMonthDay() + " · 还没有日记")
             views.setTextViewText(R.id.memory_text, "点我写下今天 ✏️")
+            applyNoteTextStyle(context, views, size, side, "点我写下今天 ✏️")
         } else {
             views.setTextViewText(R.id.memory_date, memoryDateLine(preview))
             val text = when {
@@ -130,10 +134,101 @@ object WidgetSupport {
                 else -> "点我补一句今天 ✏️"
             }
             views.setTextViewText(R.id.memory_text, text)
+            applyNoteTextStyle(context, views, size, side, text)
         }
 
         bindMemoryPhoto(context, views, side, preview?.thumbPath.orEmpty())
     }
+
+    /**
+     * 正文的字号 / 行数自适应。
+     *
+     * RemoteViews 不支持 AutoSizeTextView，所以这里用 StaticLayout 按卡片真实宽高试算：
+     *   - 优先「整段文字完整放得下」的最大字号（短日记保持 13～15sp，读起来舒服）；
+     *   - 放不下就一路缩到 10sp，取该字号能容纳的行数（最多 12 行），
+     *     长诗句尽量多地显示出来；
+     *   - 布局里 ellipsize="none"，所以任何情况下都不会出现「…」，
+     *     用户把卡片拉到 4x4 后行数自动变多，诗句立刻完整。
+     */
+    private fun applyNoteTextStyle(
+        context: Context,
+        views: RemoteViews,
+        size: WidgetSize,
+        side: Int,
+        text: String
+    ) {
+        val fit = fitNote(context, text, textWidthPx(context, size, side), textHeightPx(context, size))
+        try {
+            views.setTextViewTextSize(R.id.memory_text, android.util.TypedValue.COMPLEX_UNIT_SP, fit.sp)
+            views.setInt(R.id.memory_text, "setMaxLines", fit.maxLines)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** 左侧文字区的可用宽度：卡片宽度减去左右内边距、图文间距和照片边长。 */
+    private fun textWidthPx(context: Context, size: WidgetSize, side: Int): Int {
+        val padding = dp(context, 16f + 16f + 12f)
+        return (size.widthPx - padding - side).coerceAtLeast(dp(context, 56f))
+    }
+
+    /** 左侧文字区的可用高度：卡片高度减去上下内边距与日期行。 */
+    private fun textHeightPx(context: Context, size: WidgetSize): Int {
+        val padding = dp(context, 12f + 12f)
+        val dateLine = dp(context, 11f * 1.35f + 6f)   // 11sp 日期 + 6dp 间距
+        return (size.heightPx - padding - dateLine).coerceAtLeast(dp(context, 24f))
+    }
+
+    /** 试算出的字号（sp）与行数上限。 */
+    private data class TextFit(val sp: Float, val maxLines: Int)
+
+    private fun fitNote(context: Context, text: String, widthPx: Int, heightPx: Int): TextFit {
+        val defaultSp = 13f
+        if (text.isEmpty() || widthPx <= 0 || heightPx <= 0) return TextFit(defaultSp, 4)
+
+        var best: TextFit? = null
+        var sp = 15f
+        while (sp >= 10f) {
+            val layout = buildNoteLayout(context, text, (sp * context.resources.displayMetrics.scaledDensity).toInt(), widthPx)
+            if (layout == null || layout.lineCount <= 0) break
+
+            if (layout.height <= heightPx) {
+                // 整段放得下：用这个字号，行数就是实际行数
+                return TextFit(sp, layout.lineCount.coerceIn(1, 12))
+            }
+            // 放不下：记录「这个字号最多能显示几行」，继续缩小以塞进更多字
+            val lineHeight = (layout.height / layout.lineCount).coerceAtLeast(1)
+            val lines = (heightPx / lineHeight).coerceIn(1, 12)
+            best = TextFit(sp, lines)
+            sp -= 0.5f
+        }
+        return best ?: TextFit(10f, 4)
+    }
+
+    private fun buildNoteLayout(
+        context: Context,
+        text: String,
+        sizePx: Int,
+        widthPx: Int
+    ): android.text.StaticLayout? {
+        return try {
+            val paint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.textSize = sizePx.toFloat().coerceAtLeast(1f)
+            paint.color = 0xFFF0EBE2.toInt()
+            android.text.StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, widthPx)
+                .setLineSpacing(dp(context, 2f).toFloat(), 1f)
+                .setIncludePad(false)
+                .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+                .build()
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+    }
+
+    private fun dp(context: Context, value: Float): Int =
+        (value * context.resources.displayMetrics.density).toInt()
 
     /** 照片：有图才 VISIBLE；没图整块 GONE，绝不能借用上一条记录的图。 */
     private fun bindMemoryPhoto(context: Context, views: RemoteViews, side: Int, path: String) {
@@ -224,15 +319,10 @@ object WidgetSupport {
         }
     }
 
-    /**
-     * 右侧照片的目标边长（像素）。
-     *
-     * 取「可用高度」与「卡片宽度的 48%」中较小者：4x2 时受高度限制，4x4 时受宽度限制，
-     * 两种尺寸下都不会把左边的文字挤没，也不会把图片拉成长方形。
-     * 上限 360px 是为了控制 RemoteViews 跨进程传输体积（Binder 单次上限 1MB，
-     * 360x360 的 ARGB 位图约 500KB，留足余量）。
-     */
-    private fun memorySidePx(context: Context, manager: AppWidgetManager, widgetId: Int): Int {
+    /** 卡片的实际尺寸（px），用来同时算照片边长和文字区宽高。 */
+    private data class WidgetSize(val widthPx: Int, val heightPx: Int)
+
+    private fun memorySize(context: Context, manager: AppWidgetManager, widgetId: Int): WidgetSize {
         var widthDp = 250f
         var heightDp = 110f
         try {
@@ -243,11 +333,32 @@ object WidgetSupport {
             if (h > 0) heightDp = h.toFloat()
         } catch (e: Exception) {
         }
+        val density = context.resources.displayMetrics.density
+        return WidgetSize((widthDp * density).toInt(), (heightDp * density).toInt())
+    }
 
-        val byHeight = heightDp - 28f          // 卡片上下内边距各 14dp
-        val byWidth = widthDp * 0.48f - 12f    // 右侧占一半，再让出 12dp 图文间距
+    /**
+     * 右侧照片的目标边长（像素）。
+     *
+     * 取「可用高度」与「卡片宽度的占比」中较小者。占比随正文长度自动收窄：
+     * 短日记保持一半宽（照片更醒目），长诗句让出宽度给文字（每行能多放几个字），
+     * 这样 4x2 也能把长句显示得更完整。上限 360px 是为了控制 RemoteViews
+     * 跨进程传输体积（Binder 单次上限 1MB，360x360 ARGB 约 500KB，留足余量）。
+     */
+    private fun memorySidePx(context: Context, size: WidgetSize, noteLength: Int): Int {
+        val density = context.resources.displayMetrics.density
+        val widthDp = size.widthPx / density
+        val heightDp = size.heightPx / density
+
+        val share = when {
+            noteLength > 140 -> 0.36f
+            noteLength > 60 -> 0.42f
+            else -> 0.48f
+        }
+        val byHeight = heightDp - 24f          // v19.0 卡片上下内边距各 12dp
+        val byWidth = widthDp * share - 12f    // 右侧占 share，再让出 12dp 图文间距
         val sideDp = minOf(byHeight, byWidth).coerceIn(56f, 200f)
-        val px = (sideDp * context.resources.displayMetrics.density).toInt()
+        val px = (sideDp * density).toInt()
         return px.coerceIn(120, 360)
     }
 
