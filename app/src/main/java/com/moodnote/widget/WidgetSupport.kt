@@ -33,7 +33,7 @@ internal fun latestDiarySegment(note: String): String {
     // 1) 带时间戳的追加标记，取最后一个
     val timeAppend = Regex("""(?:🕒\s*|✏️\s*|\[)?\s*\d{1,2}[:：]\d{2}\s*追加\]?""")
     timeAppend.findAll(text).forEach { m ->
-        cut = maxOf(cut, m.range.first + m.range.length)
+        cut = maxOf(cut, m.range.last + 1)
     }
 
     // 2) 独立成行的裸「追加」标记（旧格式），同样取最后一个
