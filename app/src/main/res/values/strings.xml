@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">心语 MoodNote</string>
-    <string name="widget_description">v5.5 风格心情卡片：点表情即保存，点卡片空白处打开完整 App。</string>
-    <string name="widget_title">心语 · 今天心情</string>
+    <string name="app_name">77手记</string>
+    <string name="widget_description">77手记心情卡片：点表情即保存，点卡片空白处打开完整 App。</string>
+    <string name="widget_title">77手记 · 今天心情</string>
     <string name="widget_status">点一下心情图标，免写字直接保存</string>
     <string name="widget_date_today">今天</string>
+
+    <!-- 桌面小组件 Provider 名称：在「添加小组件」列表里显示 -->
+    <string name="widget_name_minimal">77手记 · 极简留白</string>
+    <string name="widget_name_memory">77手记 · 回忆预览</string>
+    <string name="widget_name_dashboard">77手记 · 状态面板</string>
 
     <!-- 按钮只显示 emoji，与 v5.5 网页版 .widget-tap-row 一致 -->
     <string name="mood_joy">☀️</string>

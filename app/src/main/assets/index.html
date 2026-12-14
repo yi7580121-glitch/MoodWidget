@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>心语 MoodNote v18.8 · 极简个人日记本</title>
+  <title>77手记 · 极简个人日记本</title>
   <!-- 拖拽排序库走本地 assets：App 离线运行，CDN 拉不到会直接导致长按拖拽失效 -->
   <script src="Sortable.min.js"></script>
   <style>
@@ -33,7 +33,7 @@
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: "PingFang SC", "Noto Sans SC", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", "Noto Color Emoji", sans-serif;
       background:
         radial-gradient(at 14% 12%, rgba(196, 218, 212, 0.94) 0px, transparent 52%),
         radial-gradient(at 86% 16%, rgba(215, 202, 228, 0.90) 0px, transparent 50%),
@@ -792,7 +792,7 @@
       display: flex;
       flex-direction: column;
       color: #1F2328;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      font-family: "PingFang SC", "Noto Sans SC", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", "Noto Color Emoji", sans-serif;
       transform: translateY(36px) scale(0.985);
       opacity: 0;
       transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
@@ -1098,6 +1098,781 @@
       -webkit-user-select: text;
       user-select: text;
     }
+  
+    /* v19.0: 77手记字体回退、分块编辑按钮、垂直立体叠卡、键盘遮挡加固 */
+    body, input, textarea, select, button, .home-note-text, .pd-postcard-text, .pd-postcard-textarea {
+      font-family: "PingFang SC", "Noto Sans SC", "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", "Noto Color Emoji", sans-serif;
+    }
+    .memo-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .memo-block-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .btn-block-act {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.035);
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    html[data-theme="dark"] .btn-block-act {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .btn-block-act:hover, .btn-block-act:active {
+      background: var(--accent-bg);
+      color: var(--accent-text);
+    }
+    .btn-block-act.del:hover, .btn-block-act.del:active {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    /* 首页日记弹窗内同步照片分类选择 */
+    .diary-cat-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 2px 2px;
+    }
+    .diary-cat-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* 照片页：上下立体滑动叠卡流 */
+    .vertical-deck-stage {
+      position: relative;
+      height: 256px;
+      margin: 6px 0 10px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .v-deck-card {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 82%;
+      max-width: 310px;
+      height: 176px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.14);
+      background: linear-gradient(135deg, rgba(210, 224, 240, 0.72), rgba(238, 226, 236, 0.72));
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      will-change: transform, opacity;
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .v-deck-card {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: linear-gradient(135deg, rgba(44, 52, 72, 0.85), rgba(58, 46, 68, 0.85));
+    }
+    .v-deck-card img.v-deck-cover {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .v-deck-empty-cover {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      opacity: 0.45;
+    }
+    .v-deck-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.18) 45%, rgba(0, 0, 0, 0.42) 100%);
+      pointer-events: none;
+    }
+    .v-deck-center-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      max-width: 78%;
+      z-index: 2;
+    }
+    .v-deck-cat-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #FFFFFF;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .v-deck-cat-count {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    .v-deck-actions {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 3;
+    }
+    .v-deck-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.82);
+      color: #1A1D24;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .v-deck-btn {
+      background: rgba(28, 32, 44, 0.85);
+      color: #F2F4F8;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .v-deck-new-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .v-deck-new-pill {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      color: var(--text-main);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .v-deck-new-pill {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    .pd-kb-spacer {
+      height: 0px;
+      flex-shrink: 0;
+      transition: height 0.15s ease;
+    }
+    .pd-backdrop.kb-open .pd-kb-spacer {
+      height: 24px;
+    }
+  
+    /* v20.1: 照片页顶部工具栏 + 上方分类名胶囊 + 左右扑克牌叠卡 */
+    .wall-top-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .wall-top-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .wall-pill-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+    }
+    .wall-pill-btn.active {
+      background: var(--accent-bg);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+    .wall-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .wall-pill-btn,
+    html[data-theme="dark"] .wall-icon-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #F2F4F8;
+    }
+    .wall-cat-pill-row {
+      display: flex;
+      justify-content: center;
+      margin: 2px 0 10px;
+    }
+    .wall-cat-name-pill {
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+      max-width: 75%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    html[data-theme="dark"] .wall-cat-name-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #F2F4F8;
+    }
+    .deck-empty-cover {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(212, 226, 244, 0.72), rgba(242, 226, 238, 0.72));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: var(--text-muted);
+    }
+    html[data-theme="dark"] .deck-empty-cover {
+      background: linear-gradient(135deg, rgba(44, 52, 72, 0.85), rgba(60, 48, 70, 0.85));
+    }
+  
+    /* v20.2: 顶部独立新建长框 + 纵向渐隐分类叠卡 + 卡内左右扑克牌叠卡 */
+    .wall-new-top-bar {
+      margin-bottom: 10px;
+    }
+    .wall-new-full-pill {
+      width: 100%;
+      height: 36px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .wall-new-full-pill {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #F2F4F8;
+    }
+    .wall-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .v-cat-stage {
+      position: relative;
+      height: 310px;
+      margin: 0 0 8px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .v-cat-layer {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      will-change: transform, opacity;
+    }
+    .v-cat-pill-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .v-cat-stage .media-stack-box {
+      height: 204px;
+      margin: 0;
+      touch-action: none;
+    }
+    .v-cat-stage .deck-card {
+      height: 192px;
+    }
+  
+    /* v20.3: 两个独立玻璃容器框 + 展开时仅保留当前卡防误触 */
+    .wall-new-card {
+      padding: 10px 14px !important;
+      margin-bottom: 0 !important;
+    }
+    .wall-main-card {
+      padding: 14px !important;
+      margin-bottom: 0 !important;
+    }
+    .v-cat-stage.is-expanded {
+      height: 244px;
+      touch-action: pan-y;
+    }
+    .v-cat-stage.is-expanded .v-cat-layer {
+      transition: none;
+    }
+  
+    /* v20.4: 连续纵向 scroll-snap 叠卡流（纯 transform + opacity，无卡顿） */
+    .v-cat-scroll {
+      position: relative;
+      height: 300px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      overscroll-behavior-y: contain;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .v-cat-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .v-cat-spacer {
+      height: 45px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    .v-cat-slot {
+      position: relative;
+      height: 210px;
+      scroll-snap-align: center;
+      scroll-snap-stop: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .v-cat-card-inner {
+      width: 100%;
+      will-change: transform, opacity;
+      transform-origin: center center;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 176px;
+      margin: 0;
+    }
+    .v-cat-scroll .deck-card {
+      height: 168px;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 224px;
+      overflow-y: hidden;
+      scroll-snap-type: none;
+    }
+  
+    /* v20.5: 分类胶囊置于主卡顶部内侧 + 未展开时主叠卡大框垂直居中 */
+    #statsPhotoWall.is-collapsed {
+      min-height: calc(100dvh - 120px);
+    }
+    #statsPhotoWall.is-collapsed .wall-main-card {
+      margin-top: auto !important;
+      margin-bottom: auto !important;
+    }
+    .v-cat-slot {
+      height: 196px;
+    }
+    .v-cat-spacer {
+      height: 52px;
+    }
+    .v-cat-pill-inner-top {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 8;
+      display: flex;
+      justify-content: center;
+      max-width: 72%;
+      pointer-events: auto;
+    }
+    .v-cat-pill-inner-top .wall-cat-name-pill {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+      padding: 3px 13px;
+      font-size: 12px;
+      max-width: 100%;
+    }
+    html[data-theme="dark"] .v-cat-pill-inner-top .wall-cat-name-pill {
+      background: rgba(24, 28, 40, 0.78);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #F4F6FA;
+    }
+  
+    /* v20.6: 压缩按钮与叠卡间距 + 4:3 大主卡 + 左右仅露 16px 边缘 */
+    .wall-main-card {
+      padding: 10px 14px 12px !important;
+    }
+    .wall-action-row {
+      margin-bottom: 2px !important;
+    }
+    .v-cat-scroll {
+      height: 292px !important;
+      margin: 0 !important;
+    }
+    .v-cat-spacer {
+      height: 25px !important;
+    }
+    .v-cat-slot {
+      height: 242px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 244px !important;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 236px !important;
+      margin: 0 !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .v-cat-scroll .deck-card {
+      top: 50% !important;
+      left: 50% !important;
+      width: 89% !important;
+      max-width: 320px;
+      height: auto !important;
+      aspect-ratio: 4 / 3;
+    }
+    .v-cat-scroll .deck-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .v-cat-scroll .deck-card.pos-front {
+      transform: translate3d(-50%, -50%, 0) scale(1) !important;
+      z-index: 4;
+      opacity: 1;
+    }
+    .v-cat-scroll .deck-card.pos-next {
+      transform: translate3d(calc(-50% + 16px), -50%, 0) scale(0.95) rotate(2deg) !important;
+      z-index: 3;
+      opacity: 0.88;
+    }
+    .v-cat-scroll .deck-card.pos-prev {
+      transform: translate3d(calc(-50% - 16px), -50%, 0) scale(0.95) rotate(-2deg) !important;
+      z-index: 2;
+      opacity: 0.88;
+    }
+    .v-cat-scroll .deck-card.pos-back {
+      transform: translate3d(-50%, -50%, 0) scale(0.88) !important;
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .v-cat-pill-inner-top {
+      top: 10px !important;
+    }
+  
+    /* v20.7: 缩小外框左右/底部留白，撑满 4:3 主卡，上下叠卡多露出 45-58px */
+    .wall-main-card {
+      padding: 10px 8px 8px !important;
+    }
+    .v-cat-scroll {
+      height: 366px !important;
+    }
+    .v-cat-spacer {
+      height: 62px !important;
+    }
+    .v-cat-slot {
+      height: 242px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 246px !important;
+    }
+    .v-cat-scroll .deck-card {
+      width: calc(100% - 34px) !important;
+      max-width: none !important;
+      aspect-ratio: 4 / 3;
+    }
+  
+    /* v20.8: 命名胶囊移出图片外上方独立槽位（不遮挡图片） */
+    .v-cat-scroll {
+      height: 396px !important;
+    }
+    .v-cat-spacer {
+      height: 61px !important;
+    }
+    .v-cat-slot {
+      height: 274px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 278px !important;
+    }
+    .v-cat-pill-slot {
+      height: 30px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .v-cat-pill-slot .wall-cat-name-pill {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      padding: 3px 14px;
+      font-size: 12px;
+    }
+    html[data-theme="dark"] .v-cat-pill-slot .wall-cat-name-pill {
+      background: rgba(28, 32, 44, 0.78);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #F4F6FA;
+    }
+  
+    /* v20.9: 紧凑化照片页顶部按钮到叠卡间距 + 极简线性图标 */
+    .wall-main-card {
+      padding: 8px 8px 8px !important;
+    }
+    .wall-action-row {
+      margin-bottom: 0 !important;
+    }
+    .v-cat-scroll {
+      height: 338px !important;
+    }
+    .v-cat-spacer {
+      height: 32px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 274px !important;
+    }
+    .memo-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-main);
+    }
+    .btn-block-act {
+      color: var(--text-main);
+      opacity: 0.72;
+    }
+    .btn-block-act:hover, .btn-block-act:active {
+      opacity: 1;
+    }
+  
+    /* v20.15: 「+ 新建叠卡」恢复普通文档流，随页面滚动 */
+    .wall-new-card {
+      position: static;
+      display: block !important;
+      width: 100%;
+    }
+  
+    /* v20.11: 主叠卡微缩至 83%（4:3），上下各多露出约 18-24px 叠卡边缘 */
+    .v-cat-scroll {
+      height: 340px !important;
+    }
+    .v-cat-spacer {
+      height: 43px !important;
+    }
+    .v-cat-slot {
+      height: 254px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 256px !important;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 218px !important;
+    }
+    .v-cat-scroll .deck-card {
+      width: 83% !important;
+      max-width: 300px !important;
+      aspect-ratio: 4 / 3;
+    }
+  
+    /* v20.12: 卡片整体缩至 82%（4:3）+ object-fit: contain 完整原比例显示不裁切不放大 */
+    .v-cat-scroll {
+      height: 348px !important;
+    }
+    .v-cat-spacer {
+      height: 45px !important;
+    }
+    .v-cat-slot {
+      height: 258px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 260px !important;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 224px !important;
+    }
+    .v-cat-scroll .deck-card {
+      width: 82% !important;
+      max-width: 296px !important;
+      height: auto !important;
+      aspect-ratio: 4 / 3;
+      background: rgba(255, 255, 255, 0.45);
+    }
+    html[data-theme="dark"] .v-cat-scroll .deck-card {
+      background: rgba(24, 28, 38, 0.55);
+    }
+    .v-cat-scroll .deck-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain !important;
+      transform: none !important;
+    }
+  
+    /* v20.13: 主叠卡撑满外框（仅留 8-12px），后卡仅露 10px 边缘，4:3 原比例不裁切 */
+    .wall-main-card {
+      padding: 10px 8px 8px !important;
+    }
+    .v-cat-scroll {
+      height: 368px !important;
+    }
+    .v-cat-spacer {
+      height: 41px !important;
+    }
+    .v-cat-slot {
+      height: 286px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 288px !important;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 252px !important;
+    }
+    .v-cat-scroll .deck-card {
+      width: calc(100% - 22px) !important;
+      max-width: none !important;
+      height: auto !important;
+      aspect-ratio: 4 / 3;
+    }
+    .v-cat-scroll .deck-card.pos-next {
+      transform: translate3d(calc(-50% + 10px), -50%, 0) scale(0.96) rotate(1.6deg) !important;
+      opacity: 0.88;
+    }
+    .v-cat-scroll .deck-card.pos-prev {
+      transform: translate3d(calc(-50% - 10px), -50%, 0) scale(0.96) rotate(-1.6deg) !important;
+      opacity: 0.88;
+    }
+  
+    /* v20.14: 仅缩小右上角按钮行到分类名胶囊之间的顶部留白（14px） */
+    .wall-main-card {
+      padding: 8px 8px 8px !important;
+    }
+    .wall-action-row {
+      margin-bottom: 0 !important;
+    }
+    .v-cat-scroll {
+      height: 314px !important;
+    }
+    .v-cat-spacer {
+      height: 14px !important;
+    }
+  
+    /* v20.18: 键盘弹起/输入框聚焦时平滑下滑隐藏底部导航栏 */
+    .bottom-nav {
+      transition: transform 0.25s ease, opacity 0.2s ease;
+    }
+    .bottom-nav.keyboard-hidden {
+      transform: translateX(-50%) translateY(140%) !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: transform 0.25s ease, opacity 0.2s ease !important;
+    }
+
+    /* v20.19: 仅放大照片页中间主叠卡（约 87% 宽度，4:3 圆角）并增加上下相邻叠卡露边（约 30-40px） */
+    .v-cat-scroll {
+      height: 390px !important;
+    }
+    .v-cat-spacer {
+      height: 44px !important;
+    }
+    .v-cat-slot {
+      height: 302px !important;
+    }
+    .v-cat-scroll.is-expanded {
+      height: 304px !important;
+    }
+    .v-cat-scroll .media-stack-box {
+      height: 264px !important;
+    }
+    .v-cat-scroll .deck-card {
+      width: 87% !important;
+      max-width: none !important;
+      height: auto !important;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+    }
+    .v-cat-scroll .deck-card.pos-next {
+      transform: translate3d(calc(-50% + 8.2%), -50%, 0) scale(0.96) rotate(1.6deg) !important;
+    }
+    .v-cat-scroll .deck-card.pos-prev {
+      transform: translate3d(calc(-50% - 8.2%), -50%, 0) scale(0.96) rotate(-1.6deg) !important;
+    }
   </style>
 </head>
 <body>
@@ -1107,7 +1882,7 @@
       <section class="tab-panel active" id="panel-home">
         <div class="home-glass-header">
           <div>
-            <div style="font-size:16px; font-weight:700; letter-spacing:0.02em;">心语日记</div>
+            <div style="font-size:16px; font-weight:700; letter-spacing:0.02em;">77手记</div>
             <div class="muted" id="homeTodayLabel">今天</div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
@@ -1133,25 +1908,15 @@
 
           <textarea id="entryNote" placeholder="记下此刻的想法或小事；再次补充保存会自动带时间戳追加在原有文字后..."></textarea>
 
-          <div class="memo-drawer" id="memoTagDrawer">
-            <div class="chip-wrap" id="tagSelector">
-              <button type="button" class="chip" data-tag="日常">日常</button>
-              <button type="button" class="chip" data-tag="灵感">灵感</button>
-              <button type="button" class="chip" data-tag="读书">读书</button>
-              <button type="button" class="chip" data-tag="旅行">旅行</button>
-              <button type="button" class="chip" data-tag="生活">生活</button>
-              <button type="button" class="chip" data-tag="独处">独处</button>
-            </div>
-          </div>
+
 
           <div class="thumb-strip" id="diaryThumbStrip" style="display:none;"></div>
           <div class="memo-toolbar">
             <div class="memo-tools-left">
-              <label for="diaryImgInput" class="memo-pill" style="position:relative; overflow:hidden; display:inline-flex; align-items:center; cursor:pointer;">
-                <span>🖼️ 配图</span>
-                <input type="file" id="diaryImgInput" accept="image/*" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
-              </label>
-              <button type="button" class="memo-pill" id="btnToggleTags">🏷️ 标签</button>
+              <button type="button" class="memo-pill" id="btnPickDiaryImg" style="cursor:pointer;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 15.5l-4.5-4.5-6 6-3-3-4.5 4.5"></path></svg><span id="btnPickDiaryImgText">配图</span>
+              </button>
+              <input type="file" id="diaryImgInput" accept="image/*" multiple style="display:none;" />
             </div>
             <button type="button" class="btn-primary" id="btnSaveEntry" style="width:auto; padding:7px 18px; font-size:13px; border-radius:12px;">完成保存</button>
           </div>
@@ -1166,16 +1931,11 @@
         </div>
       </section>
 
-      <!-- Tab 2: 照片（叠卡 + 网格上下合并展示） -->
+      <!-- Tab 2: 照片（独立新建框 + 主叠卡容器框） -->
       <section class="tab-panel" id="panel-wall">
-        <div class="card">
-          <div class="wall-card-head" style="justify-content:flex-end;">
-            <label for="statsWallImgInput" class="wall-add-circle" aria-label="添加照片" title="添加照片">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-              <input type="file" id="statsWallImgInput" accept="image/*" multiple style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
-            </label>
-          </div>
-          <div id="statsPhotoWall"></div>
+        <input type="file" id="statsWallImgInput" accept="image/*" multiple style="display:none;" />
+        <div id="statsPhotoWall" style="display:flex; flex-direction:column; gap:12px;"></div>
+        <div class="card" id="wallInlineEditorCard" style="padding:0; border:none; background:transparent; box-shadow:none;">
           <div id="wallInlineEditor" style="display:none; margin-top:12px; padding:12px; background:var(--bg-subtle); border-radius:12px; border:1px solid var(--border-soft); flex-direction:column; gap:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <span style="font-size:13px; font-weight:700;">✏️ 为新照片写一句日记</span>
@@ -1460,6 +2220,44 @@
           <button type="button" class="btn-soft" id="btnPdSave" style="padding:6px 12px;">保存</button>
         </div>
       </div>
+      <div class="pd-kb-spacer" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- 单块记录编辑/替换弹窗 -->
+  <div class="modal-backdrop" id="blockEditModal" style="z-index:93;">
+    <div class="modal-card">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title" id="blockEditTitle">编辑记录块</span>
+        <button type="button" class="btn-soft" id="btnCancelBlockEdit">取消</button>
+      </div>
+      <textarea id="blockEditTextarea" style="min-height:110px;" placeholder="修改这一块的文字内容..."></textarea>
+      <div class="thumb-strip" id="blockEditThumbStrip" style="display:none;"></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="memo-pill" id="btnPickBlockImg" style="cursor:pointer;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 15.5l-4.5-4.5-6 6-3-3-4.5 4.5"></path></svg><span id="btnPickBlockImgText">添加</span>
+          </button>
+          <button type="button" class="memo-pill" id="btnBlockEditCat" style="cursor:pointer;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><circle cx="7" cy="7" r="1.5"></circle></svg><span id="btnBlockEditCatText">日常</span>
+          </button>
+        </div>
+        <input type="file" id="blockEditImgInput" accept="image/*" multiple style="display:none;" />
+        <button type="button" class="btn-primary" id="btnSaveBlockEdit" style="width:auto; padding:8px 18px;">保存</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 配图选择相册分类弹窗 -->
+  <div class="modal-backdrop" id="photoCatPickModal" style="z-index:94;">
+    <div class="modal-card" style="max-width:340px;">
+      <div class="card-head" style="margin-bottom:0;">
+        <span class="card-title">选择配图分类</span>
+        <button type="button" class="btn-soft" id="btnCancelPhotoCatPick">取消</button>
+      </div>
+      <div class="muted">为刚才选择的图片选择所属叠卡分类</div>
+      <div class="chip-wrap" id="photoCatPickChips"></div>
     </div>
   </div>
 
@@ -1632,8 +2430,102 @@
         return imgUrlCache[idOrUrl] || "";
       }
 
+      const DEFAULT_PHOTO_CAT_ID = "cat_default";
+      function getDefaultPhotoCategory() {
+        return { id: DEFAULT_PHOTO_CAT_ID, name: "默认相册", isDefault: true };
+      }
+
+      function normalizePhotoCategories(cats) {
+        const list = Array.isArray(cats) ? cats.filter((c) => c && c.id && c.name).map((c) => ({ ...c })) : [];
+        if (!list.some((c) => c.id === DEFAULT_PHOTO_CAT_ID)) {
+          list.unshift(getDefaultPhotoCategory());
+        } else {
+          list.forEach((c) => { if (c.id === DEFAULT_PHOTO_CAT_ID) c.isDefault = true; });
+        }
+        return list;
+      }
+
+      function normalizeEntryBlocks(entry) {
+        if (!entry || typeof entry !== "object") return [];
+        if (Array.isArray(entry.blocks) && entry.blocks.length) {
+          return entry.blocks.map((b, idx) => ({
+            id: b.id || `${entry.id || "e"}_b${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            text: stripInvisibleChars(b.text !== undefined ? b.text : (b.note || "")).trim(),
+            imageIds: Array.isArray(b.imageIds) ? [...b.imageIds] : [],
+            time: b.time || "",
+            createdAt: Number(b.createdAt) || Date.now(),
+            isAppend: typeof b.isAppend === "boolean" ? b.isAppend : (idx > 0 || Boolean(b.time)),
+            categoryId: b.categoryId || DEFAULT_PHOTO_CAT_ID
+          }));
+        }
+        if (Array.isArray(entry.segments) && entry.segments.length) {
+          return entry.segments.map((s, idx) => ({
+            id: `${entry.id || "e"}_b${idx}`,
+            text: stripInvisibleChars(s.note || "").trim(),
+            imageIds: Array.isArray(s.imageIds) ? [...s.imageIds] : [],
+            time: s.time || "",
+            createdAt: Date.now() + idx,
+            isAppend: idx > 0 || Boolean(s.time),
+            categoryId: DEFAULT_PHOTO_CAT_ID
+          }));
+        }
+        const lines = stripInvisibleChars(entry.note || "").split(/\r?\n/);
+        const parsed = [{ time: "", lines: [] }];
+        for (const ln of lines) {
+          const m = ln.trim().match(/^(?:🕒\s*|✏️\s*|\[)?(\d{1,2}:\d{2})\s*追加\]?$/);
+          if (m) parsed.push({ time: m[1], lines: [] });
+          else parsed[parsed.length - 1].lines.push(ln);
+        }
+        const allIds = Array.isArray(entry.imageIds) ? [...entry.imageIds] : [];
+        return parsed.map((p, idx) => ({
+          id: `${entry.id || "e"}_b${idx}`,
+          text: p.lines.join("\n").trim(),
+          imageIds: parsed.length > 1
+            ? (idx === parsed.length - 1 ? allIds.slice(idx) : (allIds[idx] ? [allIds[idx]] : []))
+            : allIds,
+          time: p.time,
+          createdAt: Date.now() + idx,
+          isAppend: idx > 0 || Boolean(p.time),
+          categoryId: DEFAULT_PHOTO_CAT_ID
+        }));
+      }
+
+      function syncEntryFromBlocks(entry) {
+        const blocks = normalizeEntryBlocks(entry);
+        entry.blocks = blocks;
+        entry.segments = blocks.map((b) => ({ time: b.time || "", note: b.text || "", imageIds: [...(b.imageIds || [])] }));
+        entry.imageIds = blocks.reduce((acc, b) => acc.concat(b.imageIds || []), []);
+        const noteParts = [];
+        blocks.forEach((b, idx) => {
+          const txt = stripInvisibleChars(b.text || "").trim();
+          if (b.isAppend && b.time) {
+            const hdr = `🕒 ${b.time} 追加`;
+            noteParts.push(txt ? `${hdr}\n${txt}` : hdr);
+          } else if (txt) {
+            noteParts.push(txt);
+          }
+        });
+        entry.note = noteParts.join("\n").trim();
+        return entry;
+      }
+
+      function normalizeStateData(st) {
+        st.photoCategories = normalizePhotoCategories(st.photoCategories);
+        if (!st.photoCategoryMap || typeof st.photoCategoryMap !== "object") st.photoCategoryMap = {};
+        if (!st.categoryPhotoOrders || typeof st.categoryPhotoOrders !== "object") st.categoryPhotoOrders = {};
+        if (!st.activeCategoryId || !st.photoCategories.some((c) => c.id === st.activeCategoryId)) {
+          st.activeCategoryId = DEFAULT_PHOTO_CAT_ID;
+        }
+        if (Array.isArray(st.entries)) {
+          st.entries = st.entries.map((e) => syncEntryFromBlocks({ ...e }));
+        } else {
+          st.entries = [];
+        }
+        return st;
+      }
+
       function buildInitialState() {
-        return {
+        return normalizeStateData({
           profile: { avatar: "🌿", avatarImgId: "", nickname: "林林", gender: "保密", birthday: "", city: "", occupation: "", bio: "慢慢来，允许自己有情绪起伏" },
           entries: [
             { id: "e1", date: addDays(todayStr, -1), mood: "calm", intensity: 4, tags: ["独处"], note: "傍晚散步吹风，心情慢慢平静下来。", imageIds: [] },
@@ -1641,8 +2533,12 @@
           ],
           wallImages: [],
           photoNotes: {},
+          photoCategories: [getDefaultPhotoCategory()],
+          photoCategoryMap: {},
+          categoryPhotoOrders: {},
+          activeCategoryId: DEFAULT_PHOTO_CAT_ID,
           letters: []
-        };
+        });
       }
 
       function stripImagesFromState(rawState) {
@@ -1676,14 +2572,18 @@
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.entries)) {
               const base = buildInitialState();
-              return {
+              return normalizeStateData({
                 ...base,
                 ...parsed,
                 profile: { ...base.profile, ...(parsed.profile || {}) },
                 wallImages: Array.isArray(parsed.wallImages) ? parsed.wallImages : [],
                 photoNotes: parsed.photoNotes && typeof parsed.photoNotes === "object" ? parsed.photoNotes : {},
+                photoCategories: normalizePhotoCategories(parsed.photoCategories),
+                photoCategoryMap: parsed.photoCategoryMap && typeof parsed.photoCategoryMap === "object" ? parsed.photoCategoryMap : {},
+                categoryPhotoOrders: parsed.categoryPhotoOrders && typeof parsed.categoryPhotoOrders === "object" ? parsed.categoryPhotoOrders : {},
+                activeCategoryId: parsed.activeCategoryId || DEFAULT_PHOTO_CAT_ID,
                 letters: Array.isArray(parsed.letters) ? parsed.letters : []
-              };
+              });
             }
           } catch (e) {}
         }
@@ -1702,13 +2602,11 @@
         }
       }
 
-      // ===== 桌面小组件同步（v19.0） =====
-      // 关键约束：date / mood / note / image 必须来自**同一条**记录，一次性推给原生。
-      // 这条没有配图时明确推 image:""，原生会删掉旧缩略图并隐藏 ImageView，
-      // 绝不会出现「今天的文字 + 前几天的照片」。
+      // ===== 桌面小组件同步（77手记 1.0）=====
+      // 只显示当天「最后一次追加 / 最新块」：文字取最后一块，图片取最后一块里的最后一张。
+      // 最新块没有配图时明确推 image:""，原生删掉旧缩略图并隐藏 ImageView，绝不借历史图。
       let __mnWidgetSyncSeq = 0;
 
-      /** 把第一张配图压成 512px 的 jpeg dataURL，供小组件右侧方图使用。 */
       function __mnMakeWidgetThumb(src, cb) {
         try {
           const im = new Image();
@@ -1723,38 +2621,30 @@
               canvas.height = h;
               canvas.getContext("2d").drawImage(im, 0, 0, w, h);
               cb(canvas.toDataURL("image/jpeg", 0.85));
-            } catch (e) {
-              cb("");
-            }
+            } catch (e) { cb(""); }
           };
           im.onerror = function () { cb(""); };
           im.src = src;
-        } catch (e) {
-          cb("");
-        }
+        } catch (e) { cb(""); }
       }
 
-      function __mnPushWidgetPayload(target) {
+      function __mnPushWidgetPayload(target, thumb) {
         const bridge = window.AndroidBridge;
         if (!bridge) return;
         const payload = JSON.stringify({
           id: target.id || "",
           date: target.date || todayStr,
           mood: target.mood || "",
-          note: stripInvisibleChars(target.note || ""),
+          note: stripInvisibleChars(target.note || "").trim(),
           images: Array.isArray(target.imageIds) ? target.imageIds : [],
-          image: target.__thumb || "",
+          image: thumb || "",
           tags: Array.isArray(target.tags) ? target.tags : [],
           updatedAt: Date.now()
         });
         try {
-          if (typeof bridge.syncWidgetData === "function") {
-            bridge.syncWidgetData(payload);
-          } else if (typeof bridge.updateWidget === "function") {
-            bridge.updateWidget(payload);
-          } else if (typeof bridge.refreshWidget === "function") {
-            bridge.refreshWidget(payload);
-          }
+          if (typeof bridge.syncWidgetData === "function") bridge.syncWidgetData(payload);
+          else if (typeof bridge.updateWidget === "function") bridge.updateWidget(payload);
+          else if (typeof bridge.refreshWidget === "function") bridge.refreshWidget(payload);
         } catch (e) {}
       }
 
@@ -1767,20 +2657,27 @@
 
           // 一条记录都没有：推空快照，卡片回到「还没有日记」
           if (!target) {
-            __mnPushWidgetPayload({ date: todayStr, note: "", imageIds: [], __thumb: "" });
+            __mnPushWidgetPayload({ date: todayStr, note: "", imageIds: [] }, "");
             return;
           }
 
-          const ids = Array.isArray(target.imageIds) ? target.imageIds.filter(Boolean) : [];
-          const firstId = ids.length ? ids[0] : "";
+          const blocks = normalizeEntryBlocks(target);
+          const lastBlock = blocks.length ? blocks[blocks.length - 1] : null;
+          const lastText = lastBlock
+            ? stripInvisibleChars(lastBlock.text || "").trim()
+            : stripInvisibleChars(target.note || "").trim();
+          const ids = lastBlock && Array.isArray(lastBlock.imageIds)
+            ? lastBlock.imageIds.filter(Boolean)
+            : [];
+          const newestId = ids.length ? ids[ids.length - 1] : "";
 
-          // 这条没图：立刻推空图（不借用历史图）
-          if (!firstId) {
-            __mnPushWidgetPayload({ ...target, __thumb: "" });
+          // 最新块没图：立刻推空图（不借用历史图）
+          if (!newestId) {
+            __mnPushWidgetPayload({ ...target, note: lastText, imageIds: ids }, "");
             return;
           }
 
-          const src = getImgSrc(firstId);
+          const src = getImgSrc(newestId);
           // 有 imageIds 但 blob 还没从 IndexedDB 恢复：等一等再推，
           // 否则会被误判成「这条没图」，原生会把照片删掉。
           if (!src) {
@@ -1789,19 +2686,20 @@
                 if (seq === __mnWidgetSyncSeq) notifyNativeWidgetSync(latestEntry, tries + 1);
               }, 300);
             } else {
-              __mnPushWidgetPayload({ ...target, __thumb: "" });
+              __mnPushWidgetPayload({ ...target, note: lastText, imageIds: ids }, "");
             }
             return;
           }
 
           __mnMakeWidgetThumb(src, function (thumb) {
             if (seq !== __mnWidgetSyncSeq) return;
-            __mnPushWidgetPayload({ ...target, __thumb: thumb || "" });
+            __mnPushWidgetPayload({ ...target, note: lastText, imageIds: ids }, thumb || "");
           });
         } catch (e) {
           console.warn("notifyNativeWidgetSync error:", e);
         }
       }
+
 
       async function initImagesFromDB() {
         try {
@@ -1925,13 +2823,94 @@
         requestAnimationFrame(() => updateSliderX(activeIdx));
       })();
 
-      // === 首页：极简液态玻璃日记 ===
+      // === 首页：极简液态玻璃日记（分块记录 + 同步相册分类） ===
       let selectedTags = new Set();
+      let selectedDiaryPhotoCatId = DEFAULT_PHOTO_CAT_ID;
       let pendingDiaryImages = [];
       let loadedOriginalNote = "";
-      let memoEditorMode = "append"; // "append" (右上角写日记: 空白输入+追加) | "edit" (点击历史记录: 带出旧文字修改)
+      let memoEditorMode = "append";
       const entryDateInput = document.getElementById("entryDate");
       entryDateInput.value = todayStr;
+
+      function updatePickImgBtnLabels() {
+        const cats = normalizePhotoCategories(state.photoCategories);
+        const diaryCat = cats.find((c) => c.id === selectedDiaryPhotoCatId);
+        const diaryLbl = document.getElementById("btnPickDiaryImgText");
+        if (diaryLbl) {
+          diaryLbl.textContent = (diaryCat && diaryCat.id !== DEFAULT_PHOTO_CAT_ID) ? `配图 · ${diaryCat.name}` : "配图";
+        }
+        const blockCat = cats.find((c) => c.id === editingBlockCatId) || cats[0];
+        const blockLbl = document.getElementById("btnPickBlockImgText");
+        if (blockLbl) {
+          blockLbl.textContent = editingBlockImages.length > 0 ? "替换" : "添加";
+        }
+        const blockCatLbl = document.getElementById("btnBlockEditCatText");
+        if (blockCatLbl && blockCat) {
+          blockCatLbl.textContent = blockCat.name;
+        }
+      }
+
+      function renderDiaryPhotoCatChips() {
+        updatePickImgBtnLabels();
+      }
+
+      let pendingCatPickTarget = null; // "diary" | "block" | "block-cat"
+      let pendingCatPickFiles = [];
+      function openPhotoCatPicker(targetMode, files) {
+        if (targetMode !== "block-cat" && (!files || !files.length)) return;
+        pendingCatPickTarget = targetMode;
+        pendingCatPickFiles = files || [];
+        const cats = normalizePhotoCategories(state.photoCategories);
+        const curId = targetMode === "block" ? editingBlockCatId : selectedDiaryPhotoCatId;
+        const box = document.getElementById("photoCatPickChips");
+        if (box) {
+          box.innerHTML = cats.map((c) => `
+            <button type="button" class="chip ${c.id === curId ? "active" : ""}" data-pick-cat="${esc(c.id)}">${esc(c.name)}</button>
+          `).join("");
+          box.querySelectorAll(".chip[data-pick-cat]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const cid = btn.dataset.pickCat || DEFAULT_PHOTO_CAT_ID;
+              const chosenFiles = pendingCatPickFiles.slice();
+              const mode = pendingCatPickTarget;
+              pendingCatPickFiles = [];
+              pendingCatPickTarget = null;
+              document.getElementById("photoCatPickModal").classList.remove("open");
+              if (mode === "block-cat") {
+                editingBlockCatId = cid;
+                updatePickImgBtnLabels();
+              } else if (mode === "block") {
+                editingBlockCatId = cid;
+                updatePickImgBtnLabels();
+                if (chosenFiles.length) { blockCropQueue = chosenFiles; processNextBlockCrop(); }
+              } else {
+                selectedDiaryPhotoCatId = cid;
+                updatePickImgBtnLabels();
+                if (chosenFiles.length) { diaryCropQueue = chosenFiles; processNextDiaryCrop(); }
+              }
+            });
+          });
+        }
+        document.getElementById("photoCatPickModal").classList.add("open");
+      }
+
+      function closePhotoCatPickerCancel() {
+        document.getElementById("photoCatPickModal").classList.remove("open");
+        pendingCatPickTarget = null;
+        pendingCatPickFiles = [];
+      }
+      document.getElementById("btnCancelPhotoCatPick").addEventListener("click", closePhotoCatPickerCancel);
+      document.getElementById("photoCatPickModal").addEventListener("click", (e) => {
+        if (e.target.id === "photoCatPickModal") closePhotoCatPickerCancel();
+      });
+      document.getElementById("btnPickDiaryImg").addEventListener("click", () => {
+        document.getElementById("diaryImgInput").click();
+      });
+      document.getElementById("btnPickBlockImg").addEventListener("click", () => {
+        document.getElementById("blockEditImgInput").click();
+      });
+      document.getElementById("btnBlockEditCat").addEventListener("click", () => {
+        openPhotoCatPicker("block-cat", []);
+      });
 
       function updateMemoHeader() {
         const dStr = entryDateInput.value || todayStr;
@@ -1983,6 +2962,12 @@
           renderThumbStrip("diaryThumbStrip", pendingDiaryImages, onDelThumb);
         });
         document.querySelectorAll("#tagSelector .chip").forEach((c) => c.classList.toggle("active", selectedTags.has(c.dataset.tag)));
+        if (!state.photoCategories.some((c) => c.id === selectedDiaryPhotoCatId)) {
+          selectedDiaryPhotoCatId = DEFAULT_PHOTO_CAT_ID;
+        }
+        renderDiaryPhotoCatChips("diaryPhotoCatChips", selectedDiaryPhotoCatId, (cid) => {
+          selectedDiaryPhotoCatId = cid || DEFAULT_PHOTO_CAT_ID;
+        });
         updateMemoHeader();
       }
 
@@ -1990,18 +2975,7 @@
         if (entryDateInput.value) loadDateIntoForm(entryDateInput.value, "append");
       });
 
-      document.getElementById("tagSelector").addEventListener("click", (e) => {
-        const chip = e.target.closest(".chip");
-        if (!chip) return;
-        const tag = chip.dataset.tag;
-        if (selectedTags.has(tag)) selectedTags.delete(tag); else selectedTags.add(tag);
-        chip.classList.toggle("active", selectedTags.has(tag));
-      });
 
-      document.getElementById("btnToggleTags").addEventListener("click", (e) => {
-        document.getElementById("memoTagDrawer").classList.toggle("open");
-        e.currentTarget.classList.toggle("active");
-      });
 
       // 保存日记：输入框只接收本次新内容；若当天已有日记则自动带时间戳追加到末尾
       document.getElementById("btnSaveEntry").addEventListener("click", () => {
@@ -2024,68 +2998,58 @@
           }
         }
 
-        let nextSegments = [];
+        const targetCatId = selectedDiaryPhotoCatId || DEFAULT_PHOTO_CAT_ID;
+        newImgs.forEach((imgId) => {
+          state.photoCategoryMap[imgId] = targetCatId;
+        });
+
+        let nextBlocks = [];
         let isAppended = false;
-        let finalNote = "";
+        const entryId = existing ? existing.id : ("e" + Date.now());
 
         if (!existing) {
-          nextSegments = [{ time: "", note: rawInput, imageIds: newImgs }];
-          finalNote = rawInput;
-        } else if (memoEditorMode === "edit") {
-          // 历史记录修改模式：按用户输入更新全文，同时保留各段配图
-          const oldSegs = (Array.isArray(existing.segments) && existing.segments.length)
-            ? existing.segments.map((s) => ({ time: s.time || "", note: s.note || "", imageIds: [...(s.imageIds || [])] }))
-            : [{ time: "", note: existingNote, imageIds: [...(existing.imageIds || [])] }];
-          const lines = rawInput.split(/\r?\n/);
-          const parsed = [{ time: "", lines: [] }];
-          for (const ln of lines) {
-            const m = ln.trim().match(/^(?:🕒\s*|✏️\s*|\[)?(\d{1,2}:\d{2})\s*追加\]?$/);
-            if (m) parsed.push({ time: m[1], lines: [] });
-            else parsed[parsed.length - 1].lines.push(ln);
-          }
-          nextSegments = parsed.map((p, idx) => ({
-            time: p.time,
-            note: p.lines.join("\n").trim(),
-            imageIds: oldSegs[idx] ? [...(oldSegs[idx].imageIds || [])] : []
-          }));
-          if (oldSegs.length > nextSegments.length) {
-            const extraImgs = oldSegs.slice(nextSegments.length).reduce((a, s) => a.concat(s.imageIds || []), []);
-            if (extraImgs.length) nextSegments[nextSegments.length - 1].imageIds.push(...extraImgs);
-          }
-          if (newImgs.length) {
-            nextSegments[nextSegments.length - 1].imageIds.push(...newImgs);
-          }
-          finalNote = rawInput;
+          nextBlocks = [{
+            id: `${entryId}_b0_${Date.now()}`,
+            text: rawInput,
+            imageIds: newImgs,
+            time: "",
+            createdAt: Date.now(),
+            isAppend: false,
+            categoryId: targetCatId
+          }];
         } else {
-          nextSegments = (Array.isArray(existing.segments) && existing.segments.length)
-            ? existing.segments.map((s) => ({ time: s.time || "", note: s.note || "", imageIds: [...(s.imageIds || [])] }))
-            : [{ time: "", note: existingNote, imageIds: [...(existing.imageIds || [])] }];
-
-          const hasFirstContent = Boolean(existingNote || nextSegments.some((s) => (s.note && s.note.trim()) || (s.imageIds && s.imageIds.length)));
-          if (!hasFirstContent) {
-            nextSegments[0] = { time: "", note: rawInput, imageIds: newImgs };
-            finalNote = rawInput;
+          nextBlocks = normalizeEntryBlocks(existing);
+          const hasAnyContent = nextBlocks.some((b) => (b.text && b.text.trim()) || (b.imageIds && b.imageIds.length));
+          if (!hasAnyContent) {
+            nextBlocks = [{
+              id: `${entryId}_b0_${Date.now()}`,
+              text: rawInput,
+              imageIds: newImgs,
+              time: "",
+              createdAt: Date.now(),
+              isAppend: false,
+              categoryId: targetCatId
+            }];
           } else if (rawInput || newImgs.length) {
-            nextSegments.push({ time: hhmm, note: rawInput, imageIds: newImgs });
+            nextBlocks.push({
+              id: `${entryId}_b${nextBlocks.length}_${Date.now()}`,
+              text: rawInput,
+              imageIds: newImgs,
+              time: hhmm,
+              createdAt: Date.now(),
+              isAppend: true,
+              categoryId: targetCatId
+            });
             isAppended = true;
-            const appendHeader = `🕒 ${hhmm} 追加`;
-            const appendBlock = [appendHeader, rawInput].filter(Boolean).join("\n");
-            finalNote = existingNote ? `${existingNote}\n${appendBlock}` : appendBlock;
-          } else {
-            finalNote = existingNote;
           }
         }
 
-        const allImageIds = nextSegments.reduce((acc, s) => acc.concat(s.imageIds || []), []);
-
-        const newEntry = {
-          id: existing ? existing.id : ("e" + Date.now()),
+        const newEntry = syncEntryFromBlocks({
+          id: entryId,
           date,
           tags: Array.from(selectedTags),
-          note: finalNote,
-          imageIds: allImageIds,
-          segments: nextSegments
-        };
+          blocks: nextBlocks
+        });
 
         const prevEntries = state.entries.slice();
         if (existingIdx >= 0) state.entries[existingIdx] = newEntry;
@@ -2139,54 +3103,46 @@
         document.getElementById("profileTotalCount").textContent = sorted.length;
         document.getElementById("homeEntryCount").textContent = `${sorted.length} 条`;
 
-        const emptyMsg = '<div class="muted" style="text-align:center; padding:18px 0;">还没有日记记录，点击右上角「✍️ 写日记」开始记录吧</div>';
+        const emptyMsg = '<div class="muted" style="text-align:center; padding:18px 0;">还没有日记记录，点击右上角写日记按钮开始记录吧</div>';
         document.getElementById("homeRecentList").innerHTML = sorted.length ? sorted.map((item) => {
           const tags = (item.tags || []).map((t) => `<span class="chip" style="padding:2px 8px; font-size:11px;">#${esc(t)}</span>`).join("");
+          const blocks = normalizeEntryBlocks(item);
           return `
-            <div class="home-memo-item" data-date="${esc(item.date || "")}">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                <strong style="font-size:13.5px; letter-spacing:0.02em;">${esc(item.date || "")}</strong>
-                <button type="button" class="btn-del-entry" data-del-date="${esc(item.date)}" title="删除该日日记">🗑️ 删除</button>
-              </div>
-              ${(() => {
-                let segs = null;
-                if (Array.isArray(item.segments) && item.segments.length) {
-                  segs = item.segments;
-                } else {
-                  const lines = stripInvisibleChars(item.note || "").split(/\r?\n/);
-                  const parsed = [{ time: "", lines: [] }];
-                  for (const ln of lines) {
-                    const m = ln.trim().match(/^(?:🕒\s*|✏️\s*|\[)?(\d{1,2}:\d{2})\s*追加\]?$/);
-                    if (m) parsed.push({ time: m[1], lines: [] });
-                    else parsed[parsed.length - 1].lines.push(ln);
-                  }
-                  const allIds = item.imageIds || [];
-                  segs = parsed.map((p, idx) => ({
-                    time: p.time,
-                    note: p.lines.join("\n").trim(),
-                    imageIds: parsed.length > 1
-                      ? (idx === parsed.length - 1 ? allIds.slice(idx) : (allIds[idx] ? [allIds[idx]] : []))
-                      : allIds
-                  }));
+            <div class="home-memo-item" data-entry-id="${esc(item.id)}" data-date="${esc(item.date || "")}">
+              ${blocks.map((blk, bIdx) => {
+                const urls = (blk.imageIds || []).map(getImgSrc).filter(Boolean);
+                const gridHtml = urls.length ? (() => {
+                  const n = urls.length;
+                  const cls = n === 1 ? "cols-1" : (n === 2 || n === 4 ? "cols-2" : "cols-3");
+                  return `<div class="home-img-grid ${cls}" data-imgs='${JSON.stringify(urls).replace(/'/g, "&#39;")}'>${urls.map((src, idx) => `<div class="home-img-tile" data-hidx="${idx}"><img src="${src}" alt="配图${idx+1}" /></div>`).join("")}</div>`;
+                })() : "";
+                const cleanNote = stripInvisibleChars(blk.text || "").trim();
+                let chipHtml = "";
+                if (bIdx === 0) {
+                  const appendBadge = (blk.isAppend && blk.time) ? `<span class="append-time-chip" style="margin-left:6px;">🕒 ${esc(blk.time)} 追加</span>` : "";
+                  chipHtml = `<div style="display:flex; align-items:center;"><strong style="font-size:13.5px; letter-spacing:0.02em;">${esc(item.date || "")}</strong>${appendBadge}</div>`;
+                } else if (blk.isAppend && blk.time) {
+                  chipHtml = `<span class="append-time-chip" style="margin-left:0;">🕒 ${esc(blk.time)} 追加</span>`;
                 }
-                return segs.map((seg, sIdx) => {
-                  const urls = (seg.imageIds || []).map(getImgSrc).filter(Boolean);
-                  const gridHtml = urls.length ? (() => {
-                    const n = urls.length;
-                    const cls = n === 1 ? "cols-1" : (n === 2 || n === 4 ? "cols-2" : "cols-3");
-                    return `<div class="home-img-grid ${cls}" data-imgs='${JSON.stringify(urls).replace(/'/g, "&#39;")}'>${urls.map((src, idx) => `<div class="home-img-tile" data-hidx="${idx}"><img src="${src}" alt="配图${idx+1}" /></div>`).join("")}</div>`;
-                  })() : "";
-                  const cleanNote = stripInvisibleChars(seg.note || "").trim();
-                  const chipHtml = (sIdx > 0 && seg.time) ? `<div style="margin-bottom:4px;"><span class="append-time-chip" style="margin-left:0;">🕒 ${esc(seg.time)} 追加</span></div>` : "";
-                  let textHtml = "";
-                  if (cleanNote) {
-                    textHtml = `<div class="home-note-text">${formatDiaryNoteHtml(cleanNote)}</div>`;
-                  } else if (sIdx === 0 && !urls.length) {
-                    textHtml = '<div class="home-note-text"><span class="muted">（暂无文字记录）</span></div>';
-                  }
-                  return `<div class="memo-segment-block">${chipHtml}${textHtml}${gridHtml}</div>`;
-                }).join("");
-              })()}
+                let textHtml = "";
+                if (cleanNote) {
+                  textHtml = `<div class="home-note-text">${formatDiaryNoteHtml(cleanNote)}</div>`;
+                } else if (!urls.length) {
+                  textHtml = '<div class="home-note-text"><span class="muted">（暂无文字记录）</span></div>';
+                }
+                return `
+                  <div class="memo-segment-block" data-block-id="${esc(blk.id)}">
+                    <div class="memo-block-head">
+                      <div>${chipHtml}</div>
+                      <div class="memo-block-actions">
+                        <button type="button" class="btn-block-act edit" data-edit-entry="${esc(item.id)}" data-edit-block="${esc(blk.id)}" title="编辑/替换此块" aria-label="编辑此块"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></button>
+                        <button type="button" class="btn-block-act del" data-del-entry-id="${esc(item.id)}" data-del-block="${esc(blk.id)}" title="删除此块" aria-label="删除此块"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></button>
+                      </div>
+                    </div>
+                    ${textHtml}${gridHtml}
+                  </div>
+                `;
+              }).join("")}
               ${tags ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">${tags}</div>` : ""}
             </div>
           `;
@@ -2201,20 +3157,20 @@
           });
         });
 
+        // 删除整天（二次确认）
         document.getElementById("homeRecentList").querySelectorAll(".btn-del-entry").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const targetDate = btn.dataset.delDate;
             if (!targetDate) return;
-            if (!confirm(`确定要删除 ${targetDate} 的所有日记和图片吗？该操作不可恢复。`)) return;
+            if (!confirm(`确定要删除 ${targetDate} 整天的所有日记和图片吗？该操作不可恢复。`)) return;
 
             const removedEntries = state.entries.filter((item) => item.date === targetDate);
             for (const ent of removedEntries) {
               const idsToDel = new Set(ent.imageIds || []);
-              if (Array.isArray(ent.segments)) {
-                ent.segments.forEach((s) => (s.imageIds || []).forEach((id) => idsToDel.add(id)));
-              }
+              normalizeEntryBlocks(ent).forEach((b) => (b.imageIds || []).forEach((id) => idsToDel.add(id)));
               for (const id of idsToDel) {
                 await deleteImageFromDB(id);
+                delete state.photoCategoryMap[id];
               }
               if (state.photoNotes) {
                 Object.keys(state.photoNotes).forEach((k) => {
@@ -2229,19 +3185,54 @@
             renderHome();
             renderWall();
             notifyNativeWidgetSync();
-            showToast(`已删除 ${targetDate} 的记录`);
+            showToast(`已删除 ${targetDate} 整天记录`);
           });
         });
 
-        document.getElementById("homeRecentList").querySelectorAll(".home-memo-item[data-date]").forEach((card) => {
-          card.addEventListener("click", (e) => {
-            if (e.target.closest(".btn-del-entry") || e.target.closest(".home-img-tile")) return;
-            const targetDate = card.dataset.date;
-            if (!targetDate) return;
-            const editor = document.getElementById("memoEditorCard");
-            editor.style.display = "flex";
-            loadDateIntoForm(targetDate, "edit");
-            editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        // 单块删除
+        document.getElementById("homeRecentList").querySelectorAll(".btn-block-act.del").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const eId = btn.dataset.delEntryId;
+            const bId = btn.dataset.delBlock;
+            const entIdx = state.entries.findIndex((x) => x.id === eId);
+            if (entIdx < 0) return;
+            const ent = state.entries[entIdx];
+            const blocks = normalizeEntryBlocks(ent);
+            const blk = blocks.find((b) => b.id === bId);
+            if (!blk) return;
+            const msg = blocks.length === 1
+              ? `这是 ${ent.date} 的最后一块记录，删除后将移除整天日记，确定删除吗？`
+              : "确定只删除这一块记录吗？其他记录块不受影响。";
+            if (!confirm(msg)) return;
+
+            for (const imgId of (blk.imageIds || [])) {
+              await deleteImageFromDB(imgId);
+              delete state.photoCategoryMap[imgId];
+            }
+            const remaining = blocks.filter((b) => b.id !== bId);
+            if (!remaining.length) {
+              if (state.photoNotes) {
+                Object.keys(state.photoNotes).forEach((k) => {
+                  if (k.startsWith(ent.id + "_")) delete state.photoNotes[k];
+                });
+              }
+              state.entries.splice(entIdx, 1);
+            } else {
+              ent.blocks = remaining;
+              syncEntryFromBlocks(ent);
+            }
+            if (!saveState()) return;
+            renderHome();
+            renderWall();
+            notifyNativeWidgetSync();
+            showToast(remaining.length ? "已删除该块记录" : `已删除 ${ent.date} 的记录`);
+          });
+        });
+
+        // 单块编辑/替换
+        document.getElementById("homeRecentList").querySelectorAll(".btn-block-act.edit").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openBlockEditModal(btn.dataset.editEntry, btn.dataset.editBlock);
           });
         });
       }
@@ -2279,7 +3270,7 @@
 
       function openCropModalWithFile(file, mode) {
         cropMode = mode || "avatar";
-        const isRect43 = cropMode === "wall" || cropMode === "diary";
+        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block";
         cropW = isRect43 ? 280 : 240;
         cropH = isRect43 ? 210 : 240;
         cropCanvas.width = cropW; cropCanvas.height = cropH;
@@ -2323,6 +3314,105 @@
       cropStage.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinchStartDist = 0; });
       rngCropZoom.addEventListener("input", (e) => { cropZoom = Number(e.target.value); drawCropPreview(); });
 
+
+      let editingBlockRef = null; // { entryId, blockId }
+      let editingBlockImages = [];
+      let editingBlockCatId = DEFAULT_PHOTO_CAT_ID;
+      let blockCropQueue = [];
+
+      function renderBlockEditThumbs() {
+        renderThumbStrip("blockEditThumbStrip", editingBlockImages, (idx) => {
+          editingBlockImages.splice(idx, 1);
+          renderBlockEditThumbs();
+        });
+        updatePickImgBtnLabels();
+      }
+
+      function openBlockEditModal(entryId, blockId) {
+        const ent = state.entries.find((x) => x.id === entryId);
+        if (!ent) return;
+        const blocks = normalizeEntryBlocks(ent);
+        const blk = blocks.find((b) => b.id === blockId);
+        if (!blk) return;
+        editingBlockRef = { entryId, blockId };
+        editingBlockImages = [...(blk.imageIds || [])];
+        const firstImgCat = editingBlockImages.length ? state.photoCategoryMap[editingBlockImages[0]] : "";
+        editingBlockCatId = firstImgCat || blk.categoryId || DEFAULT_PHOTO_CAT_ID;
+        if (!state.photoCategories.some((c) => c.id === editingBlockCatId)) editingBlockCatId = DEFAULT_PHOTO_CAT_ID;
+
+        document.getElementById("blockEditTitle").textContent = (blk.isAppend && blk.time)
+          ? `编辑 ${ent.date} · ${blk.time} 追加`
+          : `编辑 ${ent.date}`;
+        document.getElementById("blockEditTextarea").value = stripInvisibleChars(blk.text || "").trim();
+        renderDiaryPhotoCatChips("blockEditCatChips", editingBlockCatId, (cid) => {
+          editingBlockCatId = cid || DEFAULT_PHOTO_CAT_ID;
+        });
+        renderBlockEditThumbs();
+        document.getElementById("blockEditModal").classList.add("open");
+      }
+
+      function processNextBlockCrop() {
+        if (!blockCropQueue.length) return;
+        openCropModalWithFile(blockCropQueue.shift(), "block");
+      }
+
+      document.getElementById("blockEditImgInput").addEventListener("change", (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = "";
+        if (files.length) openPhotoCatPicker("block", files);
+      });
+
+      document.getElementById("btnCancelBlockEdit").addEventListener("click", () => {
+        document.getElementById("blockEditModal").classList.remove("open");
+        editingBlockRef = null;
+        blockCropQueue = [];
+      });
+
+      document.getElementById("btnSaveBlockEdit").addEventListener("click", async () => {
+        if (!editingBlockRef) return;
+        const ent = state.entries.find((x) => x.id === editingBlockRef.entryId);
+        if (!ent) return;
+        const blocks = normalizeEntryBlocks(ent);
+        const blk = blocks.find((b) => b.id === editingBlockRef.blockId);
+        if (!blk) return;
+
+        const nextText = stripInvisibleChars(document.getElementById("blockEditTextarea").value).trim();
+        const oldImgs = [...(blk.imageIds || [])];
+        const removedImgs = oldImgs.filter((id) => !editingBlockImages.includes(id));
+        for (const remId of removedImgs) {
+          await deleteImageFromDB(remId);
+          delete state.photoCategoryMap[remId];
+        }
+        editingBlockImages.forEach((id) => {
+          state.photoCategoryMap[id] = editingBlockCatId || DEFAULT_PHOTO_CAT_ID;
+        });
+
+        blk.text = nextText;
+        blk.imageIds = [...editingBlockImages];
+        blk.categoryId = editingBlockCatId || DEFAULT_PHOTO_CAT_ID;
+
+        if (!blk.text && !blk.imageIds.length) {
+          if (!confirm("该块文字和图片都已清空，是否删除这一块？")) return;
+          ent.blocks = blocks.filter((b) => b.id !== blk.id);
+          if (!ent.blocks.length) {
+            state.entries = state.entries.filter((x) => x.id !== ent.id);
+          } else {
+            syncEntryFromBlocks(ent);
+          }
+        } else {
+          ent.blocks = blocks;
+          syncEntryFromBlocks(ent);
+        }
+
+        if (!saveState()) return;
+        document.getElementById("blockEditModal").classList.remove("open");
+        editingBlockRef = null;
+        renderHome();
+        renderWall();
+        notifyNativeWidgetSync();
+        showToast("已更新该块记录");
+      });
+
       function processNextDiaryCrop() {
         if (!diaryCropQueue.length) return;
         openCropModalWithFile(diaryCropQueue.shift(), "diary");
@@ -2347,7 +3437,7 @@
       document.getElementById("diaryImgInput").addEventListener("change", (e) => {
         const files = Array.from(e.target.files || []);
         e.target.value = "";
-        if (files.length) { diaryCropQueue = files; processNextDiaryCrop(); }
+        if (files.length) openPhotoCatPicker("diary", files);
       });
       document.getElementById("statsWallImgInput").addEventListener("change", (e) => {
         const files = Array.from(e.target.files || []);
@@ -2358,10 +3448,11 @@
         cropModal.classList.remove("open");
         if (cropMode === "wall") { wallCropQueue = []; if (wallCroppedCount > 0) processNextWallCrop(); }
         if (cropMode === "diary") diaryCropQueue = [];
+        if (cropMode === "block") blockCropQueue = [];
       });
       document.getElementById("btnConfirmCrop").addEventListener("click", async () => {
         if (!cropImg) return;
-        const isRect43 = cropMode === "wall" || cropMode === "diary";
+        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block";
         const outW = isRect43 ? 1280 : (cropMode === "cover" ? 400 : 240);
         const outH = isRect43 ? 960 : (cropMode === "cover" ? 400 : 240);
         const out = document.createElement("canvas");
@@ -2405,9 +3496,15 @@
 
         saveImageToDB(imgId, resultDataUrl).then(() => {
           if (cropMode === "wall") {
-            state.wallImages.unshift({ imgId, date: todayStr, note: "" });
+            const targetCat = pendingWallUploadCatId || state.activeCategoryId || DEFAULT_PHOTO_CAT_ID;
+            state.wallImages.unshift({ imgId, date: todayStr, note: "", categoryId: targetCat });
+            state.photoCategoryMap[imgId] = targetCat;
             wallCroppedCount++;
             processNextWallCrop();
+          } else if (cropMode === "block") {
+            editingBlockImages.push(imgId);
+            renderBlockEditThumbs();
+            processNextBlockCrop();
           } else if (cropMode === "diary") {
             pendingDiaryImages.unshift(imgId);
             renderThumbStrip("diaryThumbStrip", pendingDiaryImages, function onDelThumb(idx) {
@@ -2423,61 +3520,52 @@
         }).catch(() => showToast("图片写入本地数据库失败"));
       });
 
-      // === Tab 2: 照片墙与海报 ===
+      // === Tab 2: 顶部独立新建框 + 连续纵向 scroll-snap 渐隐分类叠卡 + 卡内左右扑克牌叠卡 ===
       let currentWallItems = [], pdCurrentSrc = "", pdCurrentDate = todayStr, pdCurrentRef = null;
-      const expandedDecks = new Set();
+      let isWallGridExpanded = false;
+      let pendingWallUploadCatId = DEFAULT_PHOTO_CAT_ID;
+      const catPokerActiveMap = {}; // { [catId]: activePhotoIdx }
 
-      function updateDeckPositions(box, activeIdx) {
-        const cards = box.querySelectorAll(".deck-card");
-        const n = cards.length;
-        cards.forEach((c, idx) => {
-          c.classList.remove("pos-front", "pos-next", "pos-prev", "pos-back");
-          if (idx === activeIdx) c.classList.add("pos-front");
-          else if (idx === (activeIdx + 1) % n) c.classList.add("pos-next");
-          else if (idx === (activeIdx - 1 + n) % n) c.classList.add("pos-prev");
-          else c.classList.add("pos-back");
-        });
-        box.dataset.active = String(activeIdx);
+      function extractImgTs(item) {
+        const m = String(item.imgId || "").match(/_(\d{10,15})(?:_|$)/);
+        return m ? Number(m[1]) : 0;
       }
 
-      function renderWall() {
+      function getWallItemKey(item) {
+        return String(item.imgId || (item.sourceType === "wall" ? "wall_" + item.sourceIdx : item.photoKey) || "");
+      }
+
+      function stripAppendTags(rawText) {
+        return stripInvisibleChars(rawText || "")
+          .split(/\r?\n/)
+          .filter((ln) => !/^(?:🕒\s*|✏️\s*|\[)?\d{1,2}:\d{2}\s*追加\]?$/.test(ln.trim()))
+          .join("\n")
+          .trim();
+      }
+
+      function buildAllPhotoItems() {
+        const cats = normalizePhotoCategories(state.photoCategories);
+        const validCatIds = new Set(cats.map((c) => c.id));
+        const resolveCatId = (imgId, fallbackCat) => {
+          const mapped = state.photoCategoryMap && state.photoCategoryMap[imgId];
+          const cid = mapped || fallbackCat || DEFAULT_PHOTO_CAT_ID;
+          return validCatIds.has(cid) ? cid : DEFAULT_PHOTO_CAT_ID;
+        };
+
         const wallRaw = (state.wallImages || []).map((w, idx) => {
           const src = getImgSrc(w.imgId || w.src || "");
-          return { imgId: w.imgId, src, date: w.date || todayStr, photoNote: w.note || "", sourceType: "wall", sourceIdx: idx };
+          const cid = resolveCatId(w.imgId, w.categoryId);
+          return { imgId: w.imgId, src, date: w.date || todayStr, photoNote: w.note || "", sourceType: "wall", sourceIdx: idx, categoryId: cid };
         }).filter((x) => x.src);
-        function stripAppendTags(rawText) {
-          return stripInvisibleChars(rawText || "")
-            .split(/\r?\n/)
-            .filter((ln) => !/^(?:🕒\s*|✏️\s*|\[)?\d{1,2}:\d{2}\s*追加\]?$/.test(ln.trim()))
-            .join("\n")
-            .trim();
-        }
+
         const diaryRaw = [];
         state.entries.forEach((x) => {
-          let segList = [];
-          if (Array.isArray(x.segments) && x.segments.length) {
-            segList = x.segments;
-          } else {
-            const lines = stripInvisibleChars(x.note || "").split(/\r?\n/);
-            const parsed = [{ time: "", lines: [] }];
-            for (const ln of lines) {
-              const m = ln.trim().match(/^(?:🕒\s*|✏️\s*|\[)?(\d{1,2}:\d{2})\s*追加\]?$/);
-              if (m) parsed.push({ time: m[1], lines: [] });
-              else parsed[parsed.length - 1].lines.push(ln);
-            }
-            const allIds = x.imageIds || [];
-            segList = parsed.map((p, idx) => ({
-              note: p.lines.join("\n").trim(),
-              imageIds: parsed.length > 1
-                ? (idx === parsed.length - 1 ? allIds.slice(idx) : (allIds[idx] ? [allIds[idx]] : []))
-                : allIds
-            }));
-          }
-          const imgSegNoteMap = {};
-          segList.forEach((seg) => {
-            const cleanSegNote = stripAppendTags(seg.note || "");
-            (seg.imageIds || []).forEach((id) => {
-              if (!(id in imgSegNoteMap)) imgSegNoteMap[id] = cleanSegNote;
+          const blocks = normalizeEntryBlocks(x);
+          const imgBlockMap = {};
+          blocks.forEach((b) => {
+            const cleanSegNote = stripAppendTags(b.text || "");
+            (b.imageIds || []).forEach((id) => {
+              if (!(id in imgBlockMap)) imgBlockMap[id] = { note: cleanSegNote, categoryId: b.categoryId || DEFAULT_PHOTO_CAT_ID };
             });
           });
           (x.imageIds || []).forEach((imgId, imgIdx) => {
@@ -2485,82 +3573,365 @@
             if (!src) return;
             const pKey = `${x.id}_${imgIdx}`;
             const savedPN = state.photoNotes && state.photoNotes[pKey];
+            const info = imgBlockMap[imgId] || {};
+            const cid = resolveCatId(imgId, (savedPN && savedPN.categoryId) || info.categoryId);
             diaryRaw.push({
               imgId,
               src,
               date: (savedPN && savedPN.date) || x.date,
               photoNote: savedPN && savedPN.note ? stripAppendTags(savedPN.note) : "",
-              segmentNote: imgSegNoteMap[imgId] || "",
+              segmentNote: info.note || "",
               sourceType: "entry",
               entryId: x.id,
               imgIdx,
-              photoKey: pKey
+              photoKey: pKey,
+              categoryId: cid
             });
           });
         });
-        function extractImgTs(item) {
-          const m = String(item.imgId || "").match(/_(\d{10,15})(?:_|$)/);
-          return m ? Number(m[1]) : 0;
-        }
-        function getWallItemKey(item) {
-          return String(item.imgId || (item.sourceType === "wall" ? "wall_" + item.sourceIdx : item.photoKey) || "");
-        }
-        // 新追加的配图按日期与时间戳倒序排在最顶部（使用 unshift 插入同日最新图）
+
         const diaryOrdered = [];
         diaryRaw.forEach((d) => diaryOrdered.unshift(d));
-        const baseSorted = [...wallRaw, ...diaryOrdered].sort((a, b) => {
+        return [...wallRaw, ...diaryOrdered].sort((a, b) => {
           const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
           if (dateCmp !== 0) return dateCmp;
           return extractImgTs(b) - extractImgTs(a);
         });
-        if (Array.isArray(state.photoOrder) && state.photoOrder.length) {
-          const orderMap = new Map(state.photoOrder.map((k, idx) => [k, idx]));
-          const newItems = baseSorted.filter((it) => !orderMap.has(getWallItemKey(it)));
-          const orderedExisting = baseSorted
+      }
+
+      function getCategoryItems(catId, allItems) {
+        const items = allItems.filter((it) => it.categoryId === catId);
+        const savedOrder = state.categoryPhotoOrders && state.categoryPhotoOrders[catId];
+        if (Array.isArray(savedOrder) && savedOrder.length) {
+          const orderMap = new Map(savedOrder.map((k, idx) => [k, idx]));
+          const newOnes = items.filter((it) => !orderMap.has(getWallItemKey(it)));
+          const orderedOld = items
             .filter((it) => orderMap.has(getWallItemKey(it)))
             .sort((a, b) => orderMap.get(getWallItemKey(a)) - orderMap.get(getWallItemKey(b)));
-          currentWallItems = [...newItems, ...orderedExisting];
-        } else {
-          currentWallItems = baseSorted;
+          return [...newOnes, ...orderedOld];
         }
+        return items;
+      }
+
+      function getPokerPosClass(idx, activeIdx, total) {
+        if (idx === activeIdx) return "pos-front";
+        if (total === 2) return "pos-next";
+        if (idx === (activeIdx + 1) % total) return "pos-next";
+        if (idx === (activeIdx - 1 + total) % total) return "pos-prev";
+        return "pos-back";
+      }
+
+      function updatePokerPositions(box, activeIdx) {
+        const cards = box.querySelectorAll(".deck-card");
+        const total = cards.length;
+        cards.forEach((c, idx) => {
+          c.classList.remove("pos-front", "pos-next", "pos-prev", "pos-back");
+          c.classList.add(getPokerPosClass(idx, activeIdx, total));
+        });
+        box.dataset.active = String(activeIdx);
+      }
+
+      function applyVerticalDeckScrollTransforms(scrollEl) {
+        if (!scrollEl) return -1;
+        const slots = scrollEl.querySelectorAll(".v-cat-slot");
+        const viewCenter = scrollEl.scrollTop + scrollEl.clientHeight / 2;
+        const slotH = 302;
+        const firstLift = isWallGridExpanded ? 0 : Math.max(0, 1 - (scrollEl.scrollTop / slotH)) * 30;
+        let closestIdx = 0;
+        let minAbs = Infinity;
+
+        slots.forEach((slot) => {
+          const idx = Number(slot.dataset.catIdx);
+          const slotCenter = slot.offsetTop + slot.offsetHeight / 2;
+          const d = (slotCenter - viewCenter) / slotH;
+          const absD = Math.abs(d);
+          if (absD < minAbs) {
+            minAbs = absD;
+            closestIdx = idx;
+          }
+          const inner = slot.querySelector(".v-cat-card-inner");
+          if (!inner) return;
+          if (absD > 3) {
+            inner.style.visibility = "hidden";
+            inner.style.opacity = "0";
+            return;
+          }
+          inner.style.visibility = "visible";
+          const scale = Math.max(0.64, 1 - absD * 0.12);
+          const opacity = Math.max(0, 1 - absD * 0.32);
+          const yPull = -d * 18;
+          slot.style.zIndex = String(Math.round(20 - absD * 5));
+          inner.style.opacity = opacity.toFixed(3);
+          inner.style.transform = `translate3d(0, ${(yPull - firstLift).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        });
+        return closestIdx;
+      }
+
+      function renderWall() {
+        state.photoCategories = normalizePhotoCategories(state.photoCategories);
+        const cats = state.photoCategories;
+        let activeCatIdx = cats.findIndex((c) => c.id === state.activeCategoryId);
+        if (activeCatIdx < 0) {
+          activeCatIdx = 0;
+          state.activeCategoryId = cats[0].id;
+        }
+        const activeCat = cats[activeCatIdx];
+        const allItems = buildAllPhotoItems();
+        const catItemsMap = {};
+        cats.forEach((c) => {
+          catItemsMap[c.id] = getCategoryItems(c.id, allItems);
+        });
+        currentWallItems = catItemsMap[activeCat.id] || [];
 
         const wallEl = document.getElementById("statsPhotoWall");
-        if (!currentWallItems.length) {
-          wallEl.innerHTML = '<div class="muted" style="text-align:center; padding:24px 0;">点击右上角「+」，把喜欢的照片放到这里</div>';
-          return;
-        }
-        wallEl.innerHTML = `
-          <div class="media-stack-box" id="wallDeckBox" data-active="0">
-            ${currentWallItems.map((it, idx) => `
-              <div class="deck-card ${idx === 0 ? "pos-front" : idx === 1 ? "pos-next" : idx === currentWallItems.length - 1 ? "pos-prev" : "pos-back"}" data-idx="${idx}">
-                <img src="${it.src}" alt="照片${idx+1}" />
-              </div>
-            `).join("")}
-          </div>
-          <div class="media-grid-wrap" id="wallGridWrap" style="margin-top:14px;">
-            ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" draggable="false" decoding="async" /></div>`).join("")}
+
+        // 1. 第一个独立框：顶部只放 + 新建叠卡 胶囊按钮
+        const topNewBoxHtml = `
+          <div class="card wall-new-card">
+            <button type="button" class="wall-new-full-pill" id="btnNewDeckCategory">＋ 新建</button>
           </div>
         `;
-        const box = document.getElementById("wallDeckBox");
-        let sx = 0;
-        box.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
-        box.addEventListener("touchend", (e) => {
-          const dx = e.changedTouches[0].clientX - sx;
-          if (Math.abs(dx) > 35 && currentWallItems.length > 1) {
-            const cur = Number(box.dataset.active || 0);
-            const next = dx < 0 ? (cur + 1) % currentWallItems.length : (cur - 1 + currentWallItems.length) % currentWallItems.length;
-            updateDeckPositions(box, next);
+
+        // 2. 第二个独立框：主叠卡容器
+        const renderIndices = isWallGridExpanded ? [activeCatIdx] : cats.map((_, i) => i);
+
+        const stageHtml = `
+          <div class="v-cat-scroll ${isWallGridExpanded ? "is-expanded" : ""}" id="verticalCatStage">
+            ${isWallGridExpanded ? "" : '<div class="v-cat-spacer"></div>'}
+            ${renderIndices.map((cIdx) => {
+              const cat = cats[cIdx];
+              const list = catItemsMap[cat.id] || [];
+              let pokerIdx = Number(catPokerActiveMap[cat.id] || 0);
+              if (pokerIdx >= list.length) pokerIdx = 0;
+              catPokerActiveMap[cat.id] = pokerIdx;
+
+              const innerDeckHtml = list.length ? `
+                <div class="media-stack-box" data-cat-id="${esc(cat.id)}" data-active="${pokerIdx}">
+                  ${list.map((it, pIdx) => `
+                    <div class="deck-card ${getPokerPosClass(pIdx, pokerIdx, list.length)}" data-pidx="${pIdx}">
+                      <img src="${it.src}" alt="${esc(cat.name)}照片${pIdx + 1}" draggable="false" />
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `
+                <div class="media-stack-box" data-cat-id="${esc(cat.id)}" data-active="0">
+                  <div class="deck-card pos-front" data-pidx="0">
+                    <div class="deck-empty-cover">🖼️</div>
+                  </div>
+                </div>
+              `;
+
+              return `
+                <div class="v-cat-slot" data-cat-idx="${cIdx}" data-cat-id="${esc(cat.id)}">
+                  <div class="v-cat-card-inner">
+                    <div class="v-cat-pill-slot">
+                      <button type="button" class="wall-cat-name-pill" data-rename-cat-id="${esc(cat.id)}" title="点击重命名">${esc(cat.name)}</button>
+                    </div>
+                    ${innerDeckHtml}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+            ${isWallGridExpanded ? "" : '<div class="v-cat-spacer"></div>'}
+          </div>
+        `;
+
+        const gridHtml = isWallGridExpanded ? (
+          currentWallItems.length
+            ? `<div class="media-grid-wrap" id="wallGridWrap" style="margin-top:10px;">
+                ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" draggable="false" decoding="async" /></div>`).join("")}
+              </div>`
+            : `<div class="muted" style="text-align:center; padding:18px 0; margin-top:6px;">「${esc(activeCat.name)}」暂无照片，点击右上角 ＋ 添加</div>`
+        ) : "";
+
+        const mainBoxHtml = `
+          <div class="card wall-main-card">
+            <div class="wall-action-row">
+              <button type="button" class="wall-pill-btn ${isWallGridExpanded ? "active" : ""}" id="btnToggleWallGrid">${isWallGridExpanded ? "收起" : "展开"}</button>
+              <button type="button" class="wall-icon-btn" id="btnWallAddToCat" title="往当前叠卡添加照片" aria-label="添加照片">＋</button>
+              <button type="button" class="wall-icon-btn" id="btnWallDelCat" title="删除当前叠卡分类" aria-label="删除当前叠卡"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg></button>
+            </div>
+            ${stageHtml}
+            ${gridHtml}
+          </div>
+        `;
+
+        wallEl.classList.toggle("is-collapsed", !isWallGridExpanded);
+        wallEl.innerHTML = topNewBoxHtml + mainBoxHtml;
+
+        // 顶部独立新建叠卡按钮
+        document.getElementById("btnNewDeckCategory").addEventListener("click", () => {
+          const name = prompt("请输入新叠卡分类名称（如：旅行、猫猫、日常）：", "");
+          if (name === null) return;
+          const trimmed = name.trim();
+          if (!trimmed) return showToast("分类名称不能为空");
+          const newCat = { id: "cat_" + Date.now(), name: trimmed, isDefault: false };
+          state.photoCategories.push(newCat);
+          state.activeCategoryId = newCat.id;
+          if (saveState()) {
+            renderWall();
+            renderDiaryPhotoCatChips("diaryPhotoCatChips", selectedDiaryPhotoCatId, (cid) => { selectedDiaryPhotoCatId = cid; });
+            showToast(`已新建叠卡「${trimmed}」`);
           }
         });
-        box.querySelectorAll(".deck-card").forEach((c) => {
-          c.addEventListener("click", () => {
-            const idx = Number(c.dataset.idx);
-            if (!c.classList.contains("pos-front")) { updateDeckPositions(box, idx); return; }
-            openPhotoDiaryModal(currentWallItems[idx]);
-          });
+
+        // 右上角：展开 / 收起
+        document.getElementById("btnToggleWallGrid").addEventListener("click", () => {
+          isWallGridExpanded = !isWallGridExpanded;
+          renderWall();
         });
 
-        // 使用 SortableJS 实现丝滑跟手的长按拖拽排序
+        // 右上角：+ 添加照片到当前分类
+        document.getElementById("btnWallAddToCat").addEventListener("click", () => {
+          const curCat = state.photoCategories.find((c) => c.id === state.activeCategoryId) || activeCat;
+          pendingWallUploadCatId = curCat.id;
+          document.getElementById("statsWallImgInput").click();
+        });
+
+        // 右上角：🗑 删除当前分类（合并照片回默认分类）
+        document.getElementById("btnWallDelCat").addEventListener("click", () => {
+          const curCat = state.photoCategories.find((c) => c.id === state.activeCategoryId) || activeCat;
+          if (curCat.id === DEFAULT_PHOTO_CAT_ID || curCat.isDefault) {
+            return showToast("默认相册不可删除");
+          }
+          if (!confirm(`确定删除分类「${curCat.name}」吗？里面的照片会保留并合并回默认相册。`)) return;
+          const delId = curCat.id;
+          (state.wallImages || []).forEach((w) => {
+            if (w && w.categoryId === delId) w.categoryId = DEFAULT_PHOTO_CAT_ID;
+          });
+          Object.keys(state.photoCategoryMap || {}).forEach((k) => {
+            if (state.photoCategoryMap[k] === delId) state.photoCategoryMap[k] = DEFAULT_PHOTO_CAT_ID;
+          });
+          (state.entries || []).forEach((ent) => {
+            normalizeEntryBlocks(ent).forEach((b) => {
+              if (b.categoryId === delId) b.categoryId = DEFAULT_PHOTO_CAT_ID;
+            });
+          });
+          delete state.categoryPhotoOrders[delId];
+          state.photoCategories = state.photoCategories.filter((c) => c.id !== delId);
+          state.activeCategoryId = DEFAULT_PHOTO_CAT_ID;
+          if (saveState()) {
+            renderWall();
+            renderDiaryPhotoCatChips("diaryPhotoCatChips", DEFAULT_PHOTO_CAT_ID, (cid) => { selectedDiaryPhotoCatId = cid; });
+            showToast("已删除分类，照片已归入默认相册");
+          }
+        });
+
+        // 连续纵向 scroll-snap + 左右扑克牌翻图（手势方向锁分离）
+        const stage = document.getElementById("verticalCatStage");
+        if (stage) {
+          if (!isWallGridExpanded) {
+            stage.scrollTop = activeCatIdx * 302;
+            applyVerticalDeckScrollTransforms(stage);
+
+            let rafId = 0;
+            let settleTimer = null;
+            stage.addEventListener("scroll", () => {
+              if (!rafId) {
+                rafId = requestAnimationFrame(() => {
+                  rafId = 0;
+                  applyVerticalDeckScrollTransforms(stage);
+                });
+              }
+              if (settleTimer) clearTimeout(settleTimer);
+              settleTimer = setTimeout(() => {
+                const closest = applyVerticalDeckScrollTransforms(stage);
+                if (closest >= 0 && cats[closest] && cats[closest].id !== state.activeCategoryId) {
+                  state.activeCategoryId = cats[closest].id;
+                  currentWallItems = catItemsMap[state.activeCategoryId] || [];
+                  saveState();
+                }
+              }, 110);
+            }, { passive: true });
+          }
+
+          let startX = 0, startY = 0, axisLock = null;
+          stage.addEventListener("touchstart", (e) => {
+            if (e.target.closest("[data-rename-cat-id]")) return;
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+            axisLock = null;
+          }, { passive: true });
+          stage.addEventListener("touchmove", (e) => {
+            if (!startX && !startY) return;
+            const dx = e.touches[0].clientX - startX;
+            const dy = e.touches[0].clientY - startY;
+            if (!axisLock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+              axisLock = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+            }
+            if (axisLock === "x") {
+              e.preventDefault();
+            }
+          }, { passive: false });
+          stage.addEventListener("touchend", (e) => {
+            if (axisLock === "x") {
+              const dx = e.changedTouches[0].clientX - startX;
+              const curCat = state.photoCategories.find((c) => c.id === state.activeCategoryId) || activeCat;
+              const list = catItemsMap[curCat.id] || [];
+              if (Math.abs(dx) > 30 && list.length > 1) {
+                const frontBox = stage.querySelector(`.v-cat-slot[data-cat-id="${curCat.id}"] .media-stack-box`);
+                if (frontBox) {
+                  const curP = Number(frontBox.dataset.active || 0);
+                  const nextP = dx < 0 ? (curP + 1) % list.length : (curP - 1 + list.length) % list.length;
+                  catPokerActiveMap[curCat.id] = nextP;
+                  updatePokerPositions(frontBox, nextP);
+                }
+              }
+            }
+            startX = 0; startY = 0; axisLock = null;
+          });
+
+          stage.querySelectorAll("[data-rename-cat-id]").forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const cid = btn.dataset.renameCatId;
+              const targetCat = state.photoCategories.find((c) => c.id === cid);
+              if (!targetCat) return;
+              if (cid !== state.activeCategoryId && !isWallGridExpanded) {
+                const idx = cats.findIndex((c) => c.id === cid);
+                if (idx >= 0) stage.scrollTo({ top: idx * 302, behavior: "smooth" });
+                return;
+              }
+              const nextName = prompt("重命名叠卡分类：", targetCat.name);
+              if (nextName === null) return;
+              const trimmed = nextName.trim();
+              if (!trimmed) return showToast("分类名称不能为空");
+              targetCat.name = trimmed;
+              if (saveState()) {
+                renderWall();
+                renderDiaryPhotoCatChips("diaryPhotoCatChips", selectedDiaryPhotoCatId, (c) => { selectedDiaryPhotoCatId = c; });
+                showToast(`已重命名为「${trimmed}」`);
+              }
+            });
+          });
+
+          stage.querySelectorAll(".v-cat-slot").forEach((slot) => {
+            const cid = slot.dataset.catId;
+            const cIdx = Number(slot.dataset.catIdx);
+            const deckBox = slot.querySelector(".media-stack-box");
+            if (!deckBox) return;
+            deckBox.querySelectorAll(".deck-card").forEach((card) => {
+              card.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (cid !== state.activeCategoryId && !isWallGridExpanded) {
+                  stage.scrollTo({ top: cIdx * 286, behavior: "smooth" });
+                  return;
+                }
+                const list = catItemsMap[cid] || [];
+                if (!list.length) return;
+                const pIdx = Number(card.dataset.pidx || 0);
+                if (!card.classList.contains("pos-front")) {
+                  catPokerActiveMap[cid] = pIdx;
+                  updatePokerPositions(deckBox, pIdx);
+                  return;
+                }
+                openPhotoDiaryModal(list[pIdx]);
+              });
+            });
+          });
+        }
+
+        // 下方展开网格 + SortableJS 长按拖拽排序
         const gridWrap = document.getElementById("wallGridWrap");
         if (window.__wallGridSortable) {
           try { window.__wallGridSortable.destroy(); } catch (e) {}
@@ -2586,9 +3957,7 @@
                   evt.item.classList.add("is-grid-dragging");
                 }
                 const fb = document.querySelector(".sortable-fallback");
-                if (fb) {
-                  fb.style.willChange = "transform";
-                }
+                if (fb) fb.style.willChange = "transform";
                 document.body.style.overflow = "hidden";
                 document.documentElement.style.overflow = "hidden";
                 document.body.style.touchAction = "none";
@@ -2608,10 +3977,11 @@
                 if (typeof oldIdx === "number" && typeof newIdx === "number" && oldIdx !== newIdx) {
                   const [moved] = currentWallItems.splice(oldIdx, 1);
                   currentWallItems.splice(newIdx, 0, moved);
-                  state.photoOrder = currentWallItems.map(getWallItemKey);
+                  if (!state.categoryPhotoOrders) state.categoryPhotoOrders = {};
+                  state.categoryPhotoOrders[activeCat.id] = currentWallItems.map(getWallItemKey);
                   saveState();
                   renderWall();
-                  showToast("已更新照片排序");
+                  showToast("已更新当前分类排序");
                 }
               }
             });
@@ -2638,19 +4008,24 @@
         }
       }
 
+      // 原生推过来的真实 IME 高度（adjustResize 下 visualViewport 有时读不到键盘）。
+      let __nativeKbHeight = 0;
+
       function syncPhotoModalViewport() {
         const modal = document.getElementById("photoDiaryModal");
         const card = document.getElementById("pdPostcardCard");
         if (!modal || !card || !modal.classList.contains("open")) return;
         if (window.visualViewport) {
           const vv = window.visualViewport;
-          const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height));
+          const kbHeight = Math.max(Math.max(0, Math.round(window.innerHeight - vv.height)), __nativeKbHeight);
           modal.style.height = vv.height + "px";
           modal.style.top = vv.offsetTop + "px";
           if (kbHeight > 80) {
+            modal.classList.add("kb-open");
             modal.style.alignItems = "flex-start";
-            card.style.maxHeight = Math.max(220, vv.height - 24) + "px";
+            card.style.maxHeight = Math.max(210, vv.height - 20) + "px";
           } else {
+            modal.classList.remove("kb-open");
             modal.style.alignItems = "center";
             card.style.maxHeight = "calc(100dvh - 32px)";
           }
@@ -2697,13 +4072,13 @@
           setTimeout(() => {
             syncPhotoModalViewport();
             pdTextareaEl.scrollIntoView({ behavior: "smooth", block: "center" });
-          }, 160);
+          }, 300);
         });
         pdTextareaEl.addEventListener("focus", () => {
           setTimeout(() => {
             syncPhotoModalViewport();
             pdTextareaEl.scrollIntoView({ behavior: "smooth", block: "center" });
-          }, 220);
+          }, 300);
         });
       }
 
@@ -2914,45 +4289,6 @@
         const json = JSON.stringify(payload);
         try { sessionStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
         try { localStorage.setItem(AUDIO_STATE_KEY, json); } catch (e) {}
-      }
-
-      // ===== 上报给原生：锁屏 / 下拉控制中心的媒体卡片（v19.0） =====
-      // 这份定稿页面本身不通知原生播放状态，MediaSession 永远是空的，
-      // 系统媒体面板就会一直显示「暂无播放」。这里把歌名 / 时长 / 播放状态同步过去。
-      let __mnLastMediaSig = "";
-      let __mnLastMediaTs = 0;
-
-      function __mnReportNowPlaying(force) {
-        const bridge = window.AndroidBridge;
-        if (!bridge) return;
-        const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
-
-        // 没有曲目：撤掉媒体通知，不要把默认文案当成正在播放
-        if (!track) {
-          if (typeof bridge.clearNowPlaying === "function") {
-            try { bridge.clearNowPlaying(); } catch (e) {}
-          }
-          return;
-        }
-
-        const playing = !localAudioPlayer.paused && !localAudioPlayer.ended;
-        const posSec = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
-        const durSec = Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0;
-        const posMs = Math.max(0, Math.round(posSec * 1000));
-        const durMs = Math.max(0, Math.round(durSec * 1000));
-        const title = String(track.name || "本地音乐");
-        const subtitle = "心语 MoodNote · 本地音乐";
-
-        // 每秒最多同步一次，避免 timeupdate 高频刷新通知
-        const sig = title + "|" + (playing ? 1 : 0) + "|" + Math.floor(posMs / 1000) + "|" + Math.round(durMs / 1000);
-        const now = Date.now();
-        if (!force && sig === __mnLastMediaSig && now - __mnLastMediaTs < 900) return;
-        __mnLastMediaSig = sig;
-        __mnLastMediaTs = now;
-
-        if (typeof bridge.updateNowPlaying === "function") {
-          try { bridge.updateNowPlaying(title, subtitle, playing, posMs, durMs); } catch (e) {}
-        }
       }
 
       function applySeekTimeSafely(targetTime) {
@@ -3476,6 +4812,39 @@
         });
       }
 
+      // ===== 上报给原生：锁屏 / 下拉控制中心媒体卡片（77手记 1.0）=====
+      // 这份页面本身不通知原生播放状态，MediaSession 永远是空的，
+      // 系统媒体面板就会一直显示「暂无播放」。这里把歌名 / 时长 / 播放状态同步过去。
+      let __mnLastMediaSig = "";
+      let __mnLastMediaTs = 0;
+
+      function __mnReportNowPlaying(force) {
+        const bridge = window.AndroidBridge;
+        if (!bridge) return;
+        const track = currentTrackIdx >= 0 ? localTracks[currentTrackIdx] : null;
+        if (!track) {
+          if (typeof bridge.clearNowPlaying === "function") {
+            try { bridge.clearNowPlaying(); } catch (e) {}
+          }
+          return;
+        }
+        const playing = !localAudioPlayer.paused && !localAudioPlayer.ended;
+        const posSec = Number.isFinite(localAudioPlayer.currentTime) ? localAudioPlayer.currentTime : 0;
+        const durSec = Number.isFinite(localAudioPlayer.duration) ? localAudioPlayer.duration : 0;
+        const posMs = Math.max(0, Math.round(posSec * 1000));
+        const durMs = Math.max(0, Math.round(durSec * 1000));
+        const title = String(track.name || "本地音乐");
+        const subtitle = "77手记 · 本地音乐";
+        const sig = title + "|" + (playing ? 1 : 0) + "|" + Math.floor(posMs / 1000) + "|" + Math.round(durMs / 1000);
+        const now = Date.now();
+        if (!force && sig === __mnLastMediaSig && now - __mnLastMediaTs < 900) return;
+        __mnLastMediaSig = sig;
+        __mnLastMediaTs = now;
+        if (typeof bridge.updateNowPlaying === "function") {
+          try { bridge.updateNowPlaying(title, subtitle, playing, posMs, durMs); } catch (e) {}
+        }
+      }
+
       if (!localAudioPlayer.__moodBound) {
         localAudioPlayer.__moodBound = true;
         localAudioPlayer.addEventListener("timeupdate", () => {
@@ -3486,7 +4855,6 @@
           saveAudioPlaybackState(true);
           __mnReportNowPlaying(true);
         });
-        // 切歌 / 首次拿到时长时把新的标题与总时长同步给原生，媒体面板进度条才对
         localAudioPlayer.addEventListener("loadedmetadata", () => {
           __mnReportNowPlaying(true);
         });
@@ -3537,6 +4905,7 @@
           saveAudioPlaybackState(true, userIntendedPlaying || !localAudioPlayer.paused);
         } else if (document.visibilityState === "visible") {
           handleAudioLifecycleResume();
+          __mnReportNowPlaying(true);
         }
       });
       window.addEventListener("pagehide", () => {
@@ -3601,7 +4970,7 @@
         const avBox = document.getElementById("profileAvatarPreview");
         const avSrc = getImgSrc(prof.avatarImgId || prof.avatarImg || "");
         avBox.innerHTML = avSrc ? `<img src="${avSrc}" alt="头像" style="width:100%; height:100%; object-fit:cover;" />` : (prof.avatar || "🌿");
-        document.getElementById("profileNamePreview").textContent = prof.nickname || "心语用户";
+        document.getElementById("profileNamePreview").textContent = prof.nickname || "77用户";
         const meta = [prof.gender !== "保密" ? prof.gender : "", prof.city, prof.occupation, prof.birthday ? "🎂 " + prof.birthday : ""].filter(Boolean);
         document.getElementById("profileMetaPreview").textContent = meta.length ? meta.join(" · ") : "点击右侧完善资料";
         document.getElementById("profileBioPreview").textContent = prof.bio || "慢慢来，允许自己有情绪起伏";
@@ -3654,7 +5023,7 @@
         const by = document.getElementById("profBirthYear").value, bm = document.getElementById("profBirthMonth").value, bd = document.getElementById("profBirthDay").value;
         state.profile = {
           avatar: draftAvatar || "🌿", avatarImgId: draftAvatarImg || "",
-          nickname: document.getElementById("profNickname").value.trim() || "心语用户",
+          nickname: document.getElementById("profNickname").value.trim() || "77用户",
           gender: document.getElementById("profGender").value,
           birthday: (by && bm && bd) ? `${by}-${bm}-${bd}` : "",
           city: document.getElementById("profCity").value.trim(),
@@ -3726,8 +5095,8 @@
           const body = (e.note || "").trim();
           return `<article style="padding:16px 0; border-bottom:1px solid #EEE;"><div><strong>${esc(e.date || "")}</strong></div>${body ? `<div style="white-space:pre-wrap; word-break:break-word; margin-top:6px;">${esc(body)}</div>` : ""}</article>`;
         }).join("\n");
-        const htmlDoc = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>心语备忘录 - ${todayStr}</title></head><body style="margin:0;padding:28px 20px;font-family:sans-serif;line-height:1.6;color:#333;"><main style="max-width:640px;margin:0 auto;">${itemsHtml}</main></body></html>`;
-        dl(`心语备忘录-${makeTs()}.html`, htmlDoc, "text/html;charset=utf-8");
+        const htmlDoc = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>77手记 - ${todayStr}</title></head><body style="margin:0;padding:28px 20px;font-family:sans-serif;line-height:1.6;color:#333;"><main style="max-width:640px;margin:0 auto;">${itemsHtml}</main></body></html>`;
+        dl(`77手记-${makeTs()}.html`, htmlDoc, "text/html;charset=utf-8");
         showToast("已导出纯白备忘录 (.html)");
       });
 
@@ -3806,14 +5175,18 @@
           }
         });
 
-        const nextState = {
+        const nextState = normalizeStateData({
           ...base,
           profile: nextProfile,
           entries: nextEntries,
           wallImages: nextWall,
           photoNotes: parsed.photoNotes && typeof parsed.photoNotes === "object" ? parsed.photoNotes : {},
+          photoCategories: normalizePhotoCategories(parsed.photoCategories),
+          photoCategoryMap: parsed.photoCategoryMap && typeof parsed.photoCategoryMap === "object" ? parsed.photoCategoryMap : {},
+          categoryPhotoOrders: parsed.categoryPhotoOrders && typeof parsed.categoryPhotoOrders === "object" ? parsed.categoryPhotoOrders : {},
+          activeCategoryId: parsed.activeCategoryId || DEFAULT_PHOTO_CAT_ID,
           letters: Array.isArray(parsed.letters) ? parsed.letters : []
-        };
+        });
 
         // 第一步：严格用 try...catch 将纯文字写入 localStorage，防止 QuotaExceededError 导致数据崩溃
         try {
@@ -3921,8 +5294,85 @@
       loadDateIntoForm(todayStr);
       renderHome();
       renderProfile();
-      // 图片 blob 恢复完之后再同步一次小组件：否则首帧 allImages 还没进缓存，
-      // 会被判定成「这条没图」，卡片上就看不到照片。
+
+      // === v20.18: 输入框聚焦与键盘弹起时平滑隐藏底部导航栏 ===
+      (() => {
+        const navEl = document.getElementById("bottomNav");
+        if (!navEl) return;
+        let blurTimer = null;
+
+        function isKeyboardInput(el) {
+          if (!el || !el.tagName) return false;
+          const tag = el.tagName.toUpperCase();
+          if (tag === "TEXTAREA") return !el.readOnly && !el.disabled;
+          if (tag === "INPUT") {
+            const tp = (el.type || "text").toLowerCase();
+            return ["text", "search", "number", "tel", "email", "url", "password"].includes(tp) && !el.readOnly && !el.disabled;
+          }
+          return false;
+        }
+
+        function syncBottomNavKeyboardState() {
+          const rawKb = window.visualViewport
+            ? Math.max(0, Math.round(window.innerHeight - window.visualViewport.height))
+            : 0;
+          const vvKb = Math.max(rawKb, __nativeKbHeight);
+          const activeIsInput = isKeyboardInput(document.activeElement);
+          if (vvKb > 80 || activeIsInput) {
+            navEl.classList.add("keyboard-hidden");
+          } else {
+            navEl.classList.remove("keyboard-hidden");
+          }
+        }
+
+        window.__moodnoteSyncNav = syncBottomNavKeyboardState;
+
+        document.addEventListener("focusin", (e) => {
+          if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+          if (isKeyboardInput(e.target)) {
+            navEl.classList.add("keyboard-hidden");
+            const target = e.target;
+            if (target.id === "entryNote" || target.id === "wallInlineTextarea" || target.id === "blockEditTextarea") {
+              setTimeout(() => {
+                try {
+                  const card = target.closest(".memo-card") || target;
+                  card.scrollIntoView({ behavior: "smooth", block: "center" });
+                } catch (err) {}
+              }, 260);
+            }
+          }
+        });
+
+        document.addEventListener("focusout", () => {
+          if (blurTimer) clearTimeout(blurTimer);
+          blurTimer = setTimeout(syncBottomNavKeyboardState, 140);
+        });
+
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener("resize", syncBottomNavKeyboardState);
+        }
+      })();
+
+      // ===== 原生键盘高度桥（77手记 1.0）=====
+      // adjustResize 下 visualViewport 有时读不到键盘，原生 OnGlobalLayoutListener
+      // 把真实 IME 高度推过来，这里以原生值为准并触发弹窗/底栏重新布局。
+      window.__moodnoteSetKeyboardHeight = function (kbPx, visiblePx) {
+        try {
+          __nativeKbHeight = Math.max(0, Math.round(Number(kbPx) || 0));
+          const vh = Math.max(0, Math.round(Number(visiblePx) || 0));
+          const root = document.documentElement;
+          root.style.setProperty("--native-keyboard-height", __nativeKbHeight + "px");
+          root.style.setProperty("--native-visible-height", vh + "px");
+          root.classList.toggle("native-keyboard-open", __nativeKbHeight > 80);
+          if (typeof window.__moodnoteSyncNav === "function") window.__moodnoteSyncNav();
+          if (typeof syncPhotoModalViewport === "function") syncPhotoModalViewport();
+          window.dispatchEvent(new CustomEvent("moodnotekeyboard", {
+            detail: { height: __nativeKbHeight, visibleHeight: vh }
+          }));
+        } catch (e) {}
+      };
+
+      // 图片 blob 恢复完后再同步一次小组件：否则首帧判定「这条没图」，卡片看不到照片。
       initImagesFromDB().then(function () {
         notifyNativeWidgetSync();
       }).catch(function () {

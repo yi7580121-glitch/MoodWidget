@@ -6,6 +6,7 @@
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_memory"
+    android:label="@string/widget_name_memory"
     android:minHeight="110dp"
     android:minResizeHeight="70dp"
     android:minResizeWidth="180dp"

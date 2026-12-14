@@ -12,6 +12,7 @@
     <!-- Android 13+ 显示「正在播放」媒体通知需要通知权限，播放时按需申请 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 应用名 / 桌面图标下方名称统一为「77手记」 -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -21,8 +22,9 @@
         android:theme="@style/AppTheme">
 
         <!--
-          v19.1 键盘遮挡修复：adjustPan 让软键盘弹起时整体上移 WebView，
-          而不是压缩网页可视高度导致编辑框被盖住 / 排版错乱。
+          77手记 1.0 键盘修复：adjustResize 让键盘弹起时 WebView 可视高度真正缩小，
+          网页（visualViewport + 原生 IME 高度桥）据此重排弹窗和输入框，
+          不再用 adjustPan 把整页顶上去导致无法滚动看到保存按钮。
         -->
         <activity
             android:name=".MainActivity"
@@ -30,7 +32,7 @@
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/AppTheme"
-            android:windowSoftInputMode="adjustPan">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -40,7 +42,8 @@
         <!-- ===== 备选一：极简留白（超大时间 + 日期 + 点我记录） ===== -->
         <receiver
             android:name=".MinimalWidgetProvider"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_name_minimal">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
@@ -55,7 +58,8 @@
         <!-- ===== 备选二：回忆预览（最新日记 + 缩略图） ===== -->
         <receiver
             android:name=".MemoryWidgetProvider"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_name_memory">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
@@ -70,7 +74,8 @@
         <!-- ===== 备选三：状态面板（已记录 X 天） ===== -->
         <receiver
             android:name=".DashboardWidgetProvider"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_name_dashboard">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.DATE_CHANGED" />

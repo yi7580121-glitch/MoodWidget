@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -16,6 +17,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -43,7 +45,13 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private var webView: WebView? = null
+    private var rootView: FrameLayout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    /** 键盘高度监听：上一次上报值，避免同一个高度反复通知网页。 */
+    private var lastKeyboardDp = -1
+    private var lastVisibleDp = -1
+    private var keyboardLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
 
     /** 锁屏 / 通知栏媒体控制。 */
     private var nowPlaying: NowPlaying? = null
@@ -63,11 +71,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 键盘弹起时把整个 WebView 往上顶（而不是压缩网页高度），
-        // 避免网页里的日记编辑框被软键盘盖住。与 Manifest 里的
-        // android:windowSoftInputMode="adjustPan" 保持一致，这里再显式设一次，
-        // 防止某些机型 / 主题把 Manifest 的设置覆盖掉。
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
+        // 77手记 1.0 键盘修复：adjustResize 让 WebView 可用高度随 IME 真正缩小，
+        // 网页再用 visualViewport + 原生上报的 IME 高度重排弹窗，输入框不会被挡。
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // 明确让 decor 适配系统窗口（含 IME insets），绝不能全屏铺满忽略键盘。
+            window.setDecorFitsSystemWindows(true)
+        }
 
         // 页面底色 #F1EDE4，避免加载瞬间黑屏/白屏
         val pageBg = 0xFFF1EDE4.toInt()
@@ -80,6 +90,14 @@ class MainActivity : Activity() {
         root.addView(wv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
         webView = wv
+        rootView = root
+
+        // WindowInsets 透传：不消费 IME insets，交给系统按 adjustResize 调整 WebView 高度。
+        // 某些机型上如果这里 return CONSUMED，WebView 会保持全屏高度并被键盘盖住。
+        root.setOnApplyWindowInsetsListener { _, insets -> insets }
+
+        // 键盘高度变化时把 IME 高度 / 可视区域高度传给网页，触发弹窗和底栏重排。
+        installKeyboardHeightReporter(root)
 
         // 硬件加速：新版页面大量使用 backdrop-filter 毛玻璃与弹簧动画，
         // 走软件层会明显掉帧，这里把合成交给 GPU。
@@ -101,6 +119,10 @@ class MainActivity : Activity() {
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.textZoom = 100
+        // 统一走系统无衬线字体：部分机型默认 serif 缺少颜文字 / 特殊符号字形，会显示成豆腐块。
+        settings.standardFontFamily = "sans-serif"
+        settings.sansSerifFontFamily = "sans-serif"
+        settings.fixedFontFamily = "monospace"
         // 本地音乐、照片都存在 IndexedDB，日记正文在 localStorage。
         // file:// 页面要读到这些存储，必须放开本地文件访问，否则覆盖安装后
         // 会出现「音乐列表空了 / 图片全丢了」的错觉（其实是读不到库）。
@@ -143,15 +165,57 @@ class MainActivity : Activity() {
                 callback: ValueCallback<Array<Uri>>,
                 params: WebChromeClient.FileChooserParams
             ): Boolean {
+                // 取消上一次未结束的选择，否则下一次点击会失效
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
 
-                val intent = Intent(Intent.ACTION_GET_CONTENT)
-                intent.addCategory(Intent.CATEGORY_OPENABLE)
-                intent.type = "*/*"
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                startActivityForResult(Intent.createChooser(intent, "选择文件"), REQ_FILE_CHOOSER)
-                return true
+                val accepts = params.acceptTypes?.toList().orEmpty()
+                val wantsImage = accepts.any {
+                    it.equals("image/*", ignoreCase = true) || it.startsWith("image/", ignoreCase = true)
+                }
+                val wantsAudio = accepts.any {
+                    it.equals("audio/*", ignoreCase = true) || it.startsWith("audio/", ignoreCase = true)
+                }
+                val wantsText = accepts.any {
+                    it.contains("json", ignoreCase = true) || it.startsWith("text/", ignoreCase = true)
+                }
+
+                var intent: Intent
+                if (wantsImage) {
+                    // 图片：直接进系统相册，缩略图可见，支持多选，不再跳文件管理器
+                    intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
+                        type = "image/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                    if (intent.resolveActivity(packageManager) == null) {
+                        intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
+                    }
+                } else {
+                    val mime = when {
+                        wantsAudio -> "audio/*"
+                        wantsText -> "application/json"
+                        else -> accepts.firstOrNull { it.isNotBlank() && !it.contains("*/*") } ?: "*/*"
+                    }
+                    intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mime
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                }
+
+                return try {
+                    val title = if (wantsImage) "选择图片" else "选择文件"
+                    startActivityForResult(Intent.createChooser(intent, title), REQ_FILE_CHOOSER)
+                    true
+                } catch (e: Exception) {
+                    fileCallback = null
+                    callback.onReceiveValue(null)
+                    false
+                }
             }
         }
 
@@ -165,6 +229,39 @@ class MainActivity : Activity() {
                 // 忽略：用户拒绝时保存海报会提示失败，不影响其它功能
             }
         }
+    }
+
+    /**
+     * 监听真实可见区域高度，算出 IME 高度并通过 JSBridge 通知网页。
+     *
+     * adjustResize 下 WebView 高度会缩小，但部分 ROM 上 visualViewport 不一定准，
+     * 所以原生实测一次再推过去，网页以原生值为准重排看图写日记弹窗与底栏。
+     */
+    private fun installKeyboardHeightReporter(root: FrameLayout) {
+        val frame = Rect()
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            try {
+                root.getWindowVisibleDisplayFrame(frame)
+                val fullHeight = root.rootView?.height?.takeIf { it > 0 } ?: root.height
+                val density = resources.displayMetrics.density.coerceAtLeast(0.01f)
+                val rawPx = fullHeight - frame.bottom
+                // 小于 80dp 的差值通常是状态栏 / 装饰高度，不算键盘
+                val kbPx = if (rawPx > 80f * density) rawPx else 0
+                val kbDp = (kbPx / density).toInt()
+                val visibleDp = (frame.height() / density).toInt()
+                if (kbDp != lastKeyboardDp || visibleDp != lastVisibleDp) {
+                    lastKeyboardDp = kbDp
+                    lastVisibleDp = visibleDp
+                    sendToWeb(
+                        "window.__moodnoteSetKeyboardHeight && " +
+                            "window.__moodnoteSetKeyboardHeight($kbDp,$visibleDp);"
+                    )
+                }
+            } catch (e: Exception) {
+            }
+        }
+        keyboardLayoutListener = listener
+        root.viewTreeObserver.addOnGlobalLayoutListener(listener)
     }
 
     override fun onResume() {
@@ -548,18 +645,22 @@ class MainActivity : Activity() {
         fileCallback = null
 
         val list = ArrayList<Uri>()
+        val seen = HashSet<String>()
+        fun addUri(uri: Uri?) {
+            if (uri == null) return
+            val key = uri.toString()
+            if (seen.add(key)) list.add(uri)
+        }
         if (resultCode == RESULT_OK && data != null) {
             val clip = data.clipData
             if (clip != null) {
                 var i = 0
                 while (i < clip.itemCount) {
-                    val item = clip.getItemAt(i)
-                    if (item != null) list.add(item.uri)
+                    addUri(clip.getItemAt(i)?.uri)
                     i++
                 }
             }
-            val single = data.data
-            if (single != null) list.add(single)
+            addUri(data.data)
         }
 
         // 取消选择时必须回调 null，否则下一次点击文件选择会失效
@@ -610,6 +711,16 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        val listener = keyboardLayoutListener
+        if (listener != null) {
+            try {
+                rootView?.viewTreeObserver?.removeOnGlobalLayoutListener(listener)
+            } catch (e: Exception) {
+            }
+        }
+        keyboardLayoutListener = null
+        rootView = null
+
         val callback = fileCallback
         if (callback != null) callback.onReceiveValue(null)
         fileCallback = null

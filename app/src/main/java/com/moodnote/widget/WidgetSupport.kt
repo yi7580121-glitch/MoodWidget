@@ -13,27 +13,30 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 只保留「当天第一段核心日记」用于桌面卡片显示。
+ * 只保留当天「最后一次追加 / 最新块」的文字用于桌面卡片显示。
  *
- * 网页在「再次补充保存」时会把新内容拼到原文末尾，形如：
- *   今天天气很好
+ * 网页把多次内容拼成：
+ *   第一段文字
  *   🕒 15:34 追加
- *   又吃了一块蛋糕
- * 桌面组件绝不能显示追加部分：遇到「15:34 追加 / 🕒 15:34 追加 /
- * [15:34 追加]」等时间标签，或出现独立的「追加」字样，立即截断。
+ *   补充内容
+ *   🕒 18:20 追加
+ *   最新内容
+ * 这里从**最后一个**追加标记之后取文本；没有标记时原样返回。
  * 全角冒号、无空格、带 emoji / 方括号等变体一并处理。
+ * 行首裸「追加：」也算标记，但句中出现「追加」二字不影响正常句子。
  */
-internal fun firstDiarySegment(note: String): String {
+internal fun latestDiarySegment(note: String): String {
     if (note.isEmpty()) return ""
     val text = note.replace("\r\n", "\n").replace('\r', '\n')
-    var cut = text.length
+    var cut = -1
 
-    // 1) 带时间戳的追加标记：15:34 追加 / 🕒 15:34 追加 / [15:34 追加] / ✏️ 9:05 追加
+    // 1) 带时间戳的追加标记，取最后一个
     val timeAppend = Regex("""(?:🕒\s*|✏️\s*|\[)?\s*\d{1,2}[:：]\d{2}\s*追加\]?""")
-    timeAppend.find(text)?.let { cut = minOf(cut, it.range.first) }
+    timeAppend.findAll(text).forEach { m ->
+        cut = maxOf(cut, m.range.first + m.range.length)
+    }
 
-    // 2) 独立成行的裸「追加」标记（旧格式），如「追加：今天又…」
-    //    只认行首，避免把「今天没有追加内容」这类正常句子误截断。
+    // 2) 独立成行的裸「追加」标记（旧格式），同样取最后一个
     var offset = 0
     for (line in text.split('\n')) {
         val trimmed = line.trim()
@@ -41,15 +44,16 @@ internal fun firstDiarySegment(note: String): String {
             trimmed.startsWith("追加:") || trimmed.startsWith("追加 ") ||
             trimmed.startsWith("🕒 追加")
         ) {
-            val marker = if (trimmed.startsWith("🕒 追加")) "🕒" else "追加"
-            val at = offset + line.indexOf(marker)
-            if (at in 0 until cut) cut = at
-            break
+            // 「追加：内容」的内容可能就在同一行，截到冒号后面而不是整行末尾
+            val colon = line.indexOfAny(charArrayOf('：', ':'))
+            val at = if (colon >= 0) offset + colon + 1 else offset + line.indexOf("追加") + 2
+            cut = maxOf(cut, at)
         }
         offset += line.length + 1
     }
 
-    return text.substring(0, cut).trim()
+    val result = if (cut > 0 && cut <= text.length) text.substring(cut) else text
+    return result.trim()
 }
 
 /**
@@ -152,9 +156,9 @@ object WidgetSupport {
         widgetId: Int
     ) {
         val preview = MoodStorage.latestPreview(context)
-        // v19.1：只取「追加」之前的第一段核心日记，追加内容一律不上桌面卡片。
+        // 77手记 1.0：只展示当天最后一次追加 / 最新块的文字。
         // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切。
-        val note = firstDiarySegment(preview?.note.orEmpty())
+        val note = latestDiarySegment(preview?.note.orEmpty())
             .replace("\r", "")
             .replace("\n", " ")
             .replace("\u3000", " ")
@@ -233,11 +237,11 @@ object WidgetSupport {
 
             if (layout.height <= heightPx) {
                 // 整段放得下：用这个字号，行数就是实际行数
-                return TextFit(sp, layout.lineCount.coerceIn(1, 12))
+                return TextFit(sp, layout.lineCount.coerceIn(3, 12))
             }
             // 放不下：记录「这个字号最多能显示几行」，继续缩小以塞进更多字
             val lineHeight = (layout.height / layout.lineCount).coerceAtLeast(1)
-            val lines = (heightPx / lineHeight).coerceIn(1, 12)
+            val lines = (heightPx / lineHeight).coerceIn(3, 12)
             best = TextFit(sp, lines)
             sp -= 0.5f
         }

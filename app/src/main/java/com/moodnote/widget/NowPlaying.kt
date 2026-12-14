@@ -31,12 +31,12 @@ class NowPlaying(private val context: Context) {
     private var session: MediaSession? = null
 
     private var playing = false
-    private var title = "心语 MoodNote"
+    private var title = "77手记"
     private var subtitle = ""
     private var positionMs = 0L
     private var durationMs = 0L
 
-    /** 是否已经收到过真实曲目；没有曲目时不要发一条「心语 MoodNote」的假通知。 */
+    /** 是否已经收到过真实曲目；没有曲目时不要发一条「77手记」的假通知。 */
     private var hasContent = false
 
     /** 通知去重：上一次通知的签名与时间，避免每秒重建 MediaStyle 通知。 */
@@ -83,7 +83,7 @@ class NowPlaying(private val context: Context) {
             try {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "音乐播放",
+                    "77手记 音乐播放",
                     NotificationManager.IMPORTANCE_LOW
                 )
                 channel.setShowBadge(false)
