@@ -2751,14 +2751,21 @@
       }
 
       /** 保存任意一条日记 / 配图时打上「最后保存时间」，供桌面组件挑选。 */
-      function __mnMarkEntrySaved(entry) {
+      function __mnMarkEntrySaved(entry, preferredImgId) {
         if (!entry) return;
         entry.savedAt = Date.now();
-        __mnWidgetHint = { id: entry.id || "", date: entry.date || "", savedAt: entry.savedAt };
+        const imgId = preferredImgId || (Array.isArray(entry.imageIds) && entry.imageIds.length
+          ? entry.imageIds[entry.imageIds.length - 1] : "");
+        state.lastWidgetImageId = imgId;
+        __mnWidgetHint = {
+          id: entry.id || "", date: entry.date || "", savedAt: entry.savedAt,
+          imageIds: imgId ? [imgId] : []
+        };
       }
 
       function __mnMarkWallImageSaved(imgId, date, note) {
         if (!imgId) return;
+        state.lastWidgetImageId = imgId;
         __mnWidgetHint = {
           id: "wall_" + imgId,
           date: date || todayStr,
@@ -2774,7 +2781,12 @@
           const found = __mnWidgetHint.id
             ? (state.entries || []).find((x) => x.id === __mnWidgetHint.id)
             : null;
-          if (found) return found;
+          if (found) {
+            // 用保存那一刻记录的图片 id，避免不同保存路径的 unshift / push 顺序差异
+            return Array.isArray(__mnWidgetHint.imageIds) && __mnWidgetHint.imageIds.length
+              ? { ...found, imageIds: [...__mnWidgetHint.imageIds] }
+              : found;
+          }
           // 照片墙条目不是日记 entry，直接把 hint 当快照来源
           if (Array.isArray(__mnWidgetHint.imageIds) && __mnWidgetHint.imageIds.length) return __mnWidgetHint;
         }
@@ -2782,6 +2794,10 @@
         (state.entries || []).forEach((e) => {
           if (!best || (Number(e.savedAt) || 0) > (Number(best.savedAt) || 0)) best = e;
         });
+        // 冷启动后 hint 不持久，用 localStorage 里记下的最后一张配图 id
+        if (best && state.lastWidgetImageId) {
+          best = { ...best, imageIds: [state.lastWidgetImageId] };
+        }
         if (!best) {
           const sorted = [...(state.entries || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
           best = sorted[0] || null;
@@ -3222,7 +3238,7 @@
         loadDateIntoForm(todayStr, "append");
         renderHome();
         if (newImgs.length) renderWall();
-        __mnMarkEntrySaved(newEntry);
+        __mnMarkEntrySaved(newEntry, newImgs[0] || (newEntry.imageIds || []).slice(-1)[0]);
         notifyNativeWidgetSync(newEntry);
         showToast(isAppended ? `已带时间戳追加到 ${date}` : `已保存 ${date} 日记`);
       });
@@ -3567,7 +3583,7 @@
         editingBlockRef = null;
         renderHome();
         renderWall();
-        if (ent) __mnMarkEntrySaved(ent);
+        if (ent) __mnMarkEntrySaved(ent, editingBlockImages[editingBlockImages.length - 1] || (ent.imageIds || []).slice(-1)[0]);
         notifyNativeWidgetSync();
         showToast("已更新该块记录");
       });
@@ -4446,7 +4462,11 @@
         renderWall();
         if (pdCurrentRef && pdCurrentRef.sourceType === "entry") {
           const savedEnt = state.entries.find((x) => x.id === pdCurrentRef.entryId);
-          if (savedEnt) __mnMarkEntrySaved(savedEnt);
+          const pk = String(pdCurrentRef.photoKey || "");
+          const km = pk.match(/_(\d+)$/);
+          const pickedImg = km && Array.isArray(savedEnt.imageIds)
+            ? savedEnt.imageIds[Number(km[1])] : "";
+          __mnMarkEntrySaved(savedEnt, pickedImg || (savedEnt.imageIds || []).slice(-1)[0]);
         } else if (pdCurrentRef && pdCurrentRef.sourceType === "wall") {
           const wi = state.wallImages[pdCurrentRef.sourceIdx];
           if (wi) __mnMarkWallImageSaved(wi.imgId || wi.src, date, note);
