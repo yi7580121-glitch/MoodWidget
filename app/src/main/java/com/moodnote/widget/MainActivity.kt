@@ -196,21 +196,71 @@ class MainActivity : Activity() {
                         }
                     }
                 } else {
-                    val mime = when {
-                        wantsAudio -> "audio/*"
-                        wantsText -> "application/json"
-                        else -> accepts.firstOrNull { it.isNotBlank() && !it.contains("*/*") } ?: "*/*"
+                    // v1.3：音频 / JSON 备份改用系统「完整浏览」文档选择器。
+                    // ACTION_GET_CONTENT 在部分 ROM（小米等）会直接落到 Download 目录，
+                    // 只能看到-downloads 里的文件夹；ACTION_OPEN_DOCUMENT 才会显示
+                    // 「浏览：文档/图片/视频/音乐/… · 下载 · 我的手机 · 最近」的完整视图。
+                    // 不设置 EXTRA_INITIAL_URI，避免被锁死在 Downloads。
+                    val multiSelect = try {
+                        @Suppress("DEPRECATION")
+                        params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+                    } catch (e: Exception) {
+                        false
                     }
-                    intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = mime
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        if (wantsAudio) {
+                            type = "audio/*"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    "audio/mpeg",   // mp3
+                                    "audio/mp4",    // m4a / mp4 音频
+                                    "audio/wav",
+                                    "audio/x-wav",
+                                    "audio/ogg",
+                                    "audio/x-ms-wma",
+                                    "audio/flac",
+                                    "audio/aac",
+                                    "audio/3gpp"
+                                )
+                            )
+                        } else if (wantsText) {
+                            // JSON 备份：application/json 为主，附带 */* 兜底，
+                            // 保证在「最近 / 下载 / 我的手机」里都能挑到 .json 文件
+                            type = "*/*"
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf("application/json", "text/json", "text/plain", "*/*")
+                            )
+                        } else {
+                            type = accepts.firstOrNull { it.isNotBlank() && !it.contains("*/*") } ?: "*/*"
+                        }
+                        // 只有网页 input 带 multiple 时才允许多选
+                        if (multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    if (intent.resolveActivity(packageManager) == null) {
+                        intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = if (wantsAudio) "audio/*" else if (wantsText) "*/*" else "*/*"
+                            if (multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
                     }
                 }
 
                 return try {
+                    // 音频 / JSON 直接进系统文档浏览器，不再套 createChooser，
+                    // 否则小米会展示一屏“下载内容”应用列表而不是完整浏览页
                     val title = if (wantsImage) "选择图片" else "选择文件"
-                    startActivityForResult(Intent.createChooser(intent, title), REQ_FILE_CHOOSER)
+                    if (wantsImage) {
+                        startActivityForResult(Intent.createChooser(intent, title), REQ_FILE_CHOOSER)
+                    } else {
+                        startActivityForResult(intent, REQ_FILE_CHOOSER)
+                    }
                     true
                 } catch (e: Exception) {
                     fileCallback = null
@@ -653,9 +703,20 @@ class MainActivity : Activity() {
         fun addUri(uri: Uri?) {
             if (uri == null) return
             val key = uri.toString()
-            if (seen.add(key)) list.add(uri)
+            if (!seen.add(key)) return
+            // v1.3：持久化读取权限，重启 App 后本地音乐仍可播放。
+            // ACTION_OPEN_DOCUMENT 默认授予可持久化权限；个别 provider 不支持时忽略即可。
+            try {
+                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                contentResolver?.takePersistableUriPermission(uri, takeFlags)
+            } catch (e: Exception) {
+                // 有些 provider（尤其 ACTION_GET_CONTENT 回退路径）不支持持久化，忽略
+            }
+            list.add(uri)
         }
         if (resultCode == RESULT_OK && data != null) {
+            // 多选：先遍历 clipData 的每一项（0 .. itemCount-1）
             val clip = data.clipData
             if (clip != null) {
                 var i = 0
@@ -664,6 +725,7 @@ class MainActivity : Activity() {
                     i++
                 }
             }
+            // 单选：再取 data.data（多选时两者可能都有，addUri 已去重）
             addUri(data.data)
         }
 

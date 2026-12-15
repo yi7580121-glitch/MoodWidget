@@ -4899,16 +4899,15 @@
         } catch (e) {}
       };
 
-      localAudioInput.addEventListener("click", (e) => {
-        if (window.AndroidBridge && typeof window.AndroidBridge.pickMultipleAudio === "function") {
-          e.preventDefault();
-          window.AndroidBridge.pickMultipleAudio(true);
-        }
-      });
+      // v1.3：不再拦截 click。原生 onShowFileChooser 统一走系统完整文档浏览器，
+      // 并根据 input 的 multiple 属性开启多选；这里只处理 change 返回的全部文件。
       localAudioInput.addEventListener("change", (e) => {
         const files = Array.from(e.target.files || []);
         e.target.value = "";
-        if (files.length) addLocalAudioBatch(files);
+        if (!files.length) return;
+        // addLocalAudioBatch 内部已 renderLocalTracks 并留在音乐列表页，
+        // 这里不关闭弹窗、不做任何页面跳转
+        addLocalAudioBatch(files);
       });
 
       let pendingCoverTrackIdx = -1;
