@@ -254,9 +254,9 @@ object MoodStorage {
         val json = org.json.JSONObject()
             .put("date", day)
             .put("mood", mood)
-            // 77手记 1.1：整条正文照收（网页已去掉「🕒 HH:mm 追加」标记行），
-            // 不再截取最后一块，桌面显示的就是用户最后保存的那条内容。
-            .put("note", cleanWidgetNote(note))
+            // 77手记 1.2：网页推来的是 widgetData.text —— 用户这一次保存弹窗里的
+            // 唯一一段文字，原生照单全收：既不拼接历史，也不做任何截断 / 过滤。
+            .put("note", note)
             .put("thumb", thumbPath)
             .put("time", nowTime())
             .put("ts", incomingSavedAt)

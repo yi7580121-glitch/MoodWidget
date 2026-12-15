@@ -128,7 +128,7 @@ object WidgetSupport {
         val preview = MoodStorage.latestPreview(context)
         // 77手记 1.1：展示用户最后保存的那条记录的完整正文。
         // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切。
-        val note = cleanWidgetNote(preview?.note.orEmpty())
+        val note = preview?.note.orEmpty()
             .replace("\r", "")
             .replace("\n", " ")
             .replace("\u3000", " ")

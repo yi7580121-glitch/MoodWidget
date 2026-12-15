@@ -2722,12 +2722,14 @@
         }
       }
 
-      // ===== 桌面小组件同步：固定显示「最后保存的那一条」=====
-      // 选择依据是每条记录的 savedAt（用户保存 / 编辑保存时刷新），
-      // 而不是「最后一次追加」。用户挑一张旧照片重新保存，它就会成为最新保存的一条，
-      // 桌面文字与配图都跟着刷新；最新保存那条没图就明确推空图，绝不借历史图。
+      // ===== 桌面小组件：独立 widgetData 快照（只显示「最新一次保存的片段」）=====
+      // 每次点「保存」（新增 / 编辑 / 追加 / 看图写日记 / 照片墙）都单独写一份：
+      //   { text, imageId, date, savedAt }
+      // 桌面组件只渲染这份 widgetData.text 和 widgetData.image，
+      // 绝不读取当天合并后的完整日记，也不拼接任何其它时段的历史文字。
+      // 主日记列表 / 备忘录里的原有记录完全不动。
+      const WIDGET_DATA_KEY = "moodnote_widget_data_v12";
       let __mnWidgetSyncSeq = 0;
-      let __mnWidgetHint = null;
 
       function __mnMakeWidgetThumb(src, cb) {
         try {
@@ -2750,74 +2752,44 @@
         } catch (e) { cb(""); }
       }
 
-      /** 保存任意一条日记 / 配图时打上「最后保存时间」，供桌面组件挑选。 */
-      function __mnMarkEntrySaved(entry, preferredImgId) {
-        if (!entry) return;
-        entry.savedAt = Date.now();
-        const imgId = preferredImgId || (Array.isArray(entry.imageIds) && entry.imageIds.length
-          ? entry.imageIds[entry.imageIds.length - 1] : "");
-        state.lastWidgetImageId = imgId;
-        __mnWidgetHint = {
-          id: entry.id || "", date: entry.date || "", savedAt: entry.savedAt,
-          imageIds: imgId ? [imgId] : []
-        };
-      }
-
-      function __mnMarkWallImageSaved(imgId, date, note) {
-        if (!imgId) return;
-        state.lastWidgetImageId = imgId;
-        __mnWidgetHint = {
-          id: "wall_" + imgId,
+      /** 保存弹窗里这唯一一段的文字 + 配图，作为桌面组件的独立数据源。 */
+      function __mnSaveWidgetSegment(text, imageId, date) {
+        const seg = {
+          text: stripInvisibleChars(text || "").trim(),
+          imageId: imageId || "",
           date: date || todayStr,
-          mood: "",
-          note: note || "",
-          imageIds: [imgId],
           savedAt: Date.now()
         };
+        state.widgetData = seg;
+        try { localStorage.setItem(WIDGET_DATA_KEY, JSON.stringify(seg)); } catch (e) {}
+        notifyNativeWidgetSync();
       }
 
-      function __mnResolveSavedEntry() {
-        if (__mnWidgetHint) {
-          const found = __mnWidgetHint.id
-            ? (state.entries || []).find((x) => x.id === __mnWidgetHint.id)
-            : null;
-          if (found) {
-            // 用保存那一刻记录的图片 id，避免不同保存路径的 unshift / push 顺序差异
-            return Array.isArray(__mnWidgetHint.imageIds) && __mnWidgetHint.imageIds.length
-              ? { ...found, imageIds: [...__mnWidgetHint.imageIds] }
-              : found;
+      function __mnLoadWidgetData() {
+        if (state.widgetData && typeof state.widgetData === "object") return state.widgetData;
+        try {
+          const raw = localStorage.getItem(WIDGET_DATA_KEY);
+          if (raw) {
+            const d = JSON.parse(raw);
+            if (d && typeof d === "object") { state.widgetData = d; return d; }
           }
-          // 照片墙条目不是日记 entry，直接把 hint 当快照来源
-          if (Array.isArray(__mnWidgetHint.imageIds) && __mnWidgetHint.imageIds.length) return __mnWidgetHint;
-        }
-        let best = null;
-        (state.entries || []).forEach((e) => {
-          if (!best || (Number(e.savedAt) || 0) > (Number(best.savedAt) || 0)) best = e;
-        });
-        // 冷启动后 hint 不持久，用 localStorage 里记下的最后一张配图 id
-        if (best && state.lastWidgetImageId) {
-          best = { ...best, imageIds: [state.lastWidgetImageId] };
-        }
-        if (!best) {
-          const sorted = [...(state.entries || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-          best = sorted[0] || null;
-        }
-        return best;
+        } catch (e) {}
+        return null;
       }
 
-      function __mnPushWidgetPayload(target, thumb) {
+      function __mnPushWidgetPayload(seg, thumb) {
         const bridge = window.AndroidBridge;
         if (!bridge) return;
         const payload = JSON.stringify({
-          id: target.id || "",
-          date: target.date || todayStr,
-          mood: target.mood || "",
-          // 桌面显示这条记录的核心文字：去掉「🕒 HH:mm 追加」这类标记行，正文全部保留
-          note: stripAppendTags(target.note || ""),
-          images: Array.isArray(target.imageIds) ? target.imageIds : [],
+          id: "widget_last_segment",
+          date: seg.date || todayStr,
+          mood: "",
+          // 桌面只显示这一次保存弹窗里输入的那段文字，原样照发，不拼接、不过滤
+          note: seg.text || "",
+          images: seg.imageId ? [seg.imageId] : [],
           image: thumb || "",
-          tags: Array.isArray(target.tags) ? target.tags : [],
-          savedAt: Number(target.savedAt) || Date.now(),
+          tags: [],
+          savedAt: Number(seg.savedAt) || Date.now(),
           updatedAt: Date.now()
         });
         try {
@@ -2831,42 +2803,36 @@
         const seq = ++__mnWidgetSyncSeq;
         const tries = attempt || 0;
         try {
-          const target = __mnResolveSavedEntry();
+          const seg = __mnLoadWidgetData();
 
-          // 一条记录都没有：推空快照，卡片回到「还没有日记」
-          if (!target) {
-            __mnPushWidgetPayload({ date: todayStr, note: "", imageIds: [], savedAt: 0 }, "");
+          // 还没有保存过任何片段：推空快照，卡片回到空状态
+          if (!seg) {
+            __mnPushWidgetPayload({ date: todayStr, text: "", savedAt: 0 }, "");
             return;
           }
 
-          const ids = Array.isArray(target.imageIds)
-            ? target.imageIds.filter(Boolean)
-            : [];
-          const newestId = ids.length ? ids[ids.length - 1] : "";
-
-          // 最后保存这条没图：立刻推空图（原生删旧缩略图并隐藏 ImageView）
-          if (!newestId) {
-            __mnPushWidgetPayload(target, "");
+          // 这一段没有配图：明确推空图，原生删旧缩略图并隐藏 ImageView
+          if (!seg.imageId) {
+            __mnPushWidgetPayload(seg, "");
             return;
           }
 
-          const src = getImgSrc(newestId);
-          // 有 imageIds 但 blob 还没从 IndexedDB 恢复：等一等再推，
-          // 否则会被误判成「这条没图」，原生会把照片删掉。
+          const src = getImgSrc(seg.imageId);
+          // blob 还没从 IndexedDB 恢复：等一等再推，避免误判成「没图」而删掉照片
           if (!src) {
             if (tries < 8) {
               setTimeout(function () {
                 if (seq === __mnWidgetSyncSeq) notifyNativeWidgetSync(null, tries + 1);
               }, 300);
             } else {
-              __mnPushWidgetPayload(target, "");
+              __mnPushWidgetPayload(seg, "");
             }
             return;
           }
 
           __mnMakeWidgetThumb(src, function (thumb) {
             if (seq !== __mnWidgetSyncSeq) return;
-            __mnPushWidgetPayload(target, thumb || "");
+            __mnPushWidgetPayload(seg, thumb || "");
           });
         } catch (e) {
           console.warn("notifyNativeWidgetSync error:", e);
@@ -3238,8 +3204,7 @@
         loadDateIntoForm(todayStr, "append");
         renderHome();
         if (newImgs.length) renderWall();
-        __mnMarkEntrySaved(newEntry, newImgs[0] || (newEntry.imageIds || []).slice(-1)[0]);
-        notifyNativeWidgetSync(newEntry);
+        if (rawInput || newImgs.length) __mnSaveWidgetSegment(rawInput, newImgs[0] || "", date);
         showToast(isAppended ? `已带时间戳追加到 ${date}` : `已保存 ${date} 日记`);
       });
 
@@ -3583,8 +3548,9 @@
         editingBlockRef = null;
         renderHome();
         renderWall();
-        if (ent) __mnMarkEntrySaved(ent, editingBlockImages[editingBlockImages.length - 1] || (ent.imageIds || []).slice(-1)[0]);
-        notifyNativeWidgetSync();
+        if (nextText || editingBlockImages.length) {
+          __mnSaveWidgetSegment(nextText, editingBlockImages[editingBlockImages.length - 1] || "", ent.date);
+        }
         showToast("已更新该块记录");
       });
 
@@ -3674,8 +3640,7 @@
             const targetCat = pendingWallUploadCatId || state.activeCategoryId || DEFAULT_PHOTO_CAT_ID;
             state.wallImages.unshift({ imgId, date: todayStr, note: "", categoryId: targetCat });
             state.photoCategoryMap[imgId] = targetCat;
-            __mnMarkWallImageSaved(imgId, todayStr, "");
-            notifyNativeWidgetSync();
+            __mnSaveWidgetSegment("", imgId, todayStr);
             wallCroppedCount++;
             processNextWallCrop();
           } else if (cropMode === "block") {
@@ -4460,18 +4425,18 @@
         if (!saveState()) return;
         setPostcardReadMode(note);
         renderWall();
+        let pdImg = "";
         if (pdCurrentRef && pdCurrentRef.sourceType === "entry") {
           const savedEnt = state.entries.find((x) => x.id === pdCurrentRef.entryId);
           const pk = String(pdCurrentRef.photoKey || "");
           const km = pk.match(/_(\d+)$/);
-          const pickedImg = km && Array.isArray(savedEnt.imageIds)
+          pdImg = (km && savedEnt && Array.isArray(savedEnt.imageIds))
             ? savedEnt.imageIds[Number(km[1])] : "";
-          __mnMarkEntrySaved(savedEnt, pickedImg || (savedEnt.imageIds || []).slice(-1)[0]);
         } else if (pdCurrentRef && pdCurrentRef.sourceType === "wall") {
           const wi = state.wallImages[pdCurrentRef.sourceIdx];
-          if (wi) __mnMarkWallImageSaved(wi.imgId || wi.src, date, note);
+          pdImg = wi ? (wi.imgId || wi.src) : "";
         }
-        notifyNativeWidgetSync();
+        if (note || pdImg) __mnSaveWidgetSegment(note, pdImg, date);
         syncPhotoModalViewport();
         showToast("已保存");
       });
@@ -4487,6 +4452,9 @@
         }
         if (!saveState()) return;
         renderWall();
+        const inlineImg = state.wallImages.slice(0, cnt)
+          .map((w) => w && (w.imgId || w.src)).find(Boolean) || "";
+        if (note || inlineImg) __mnSaveWidgetSegment(note, inlineImg, date);
         document.getElementById("wallInlineEditor").style.display = "none";
         showToast("已保存看图日记");
       });
