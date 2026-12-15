@@ -71,9 +71,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 77手记 1.0 键盘修复：adjustResize 让 WebView 可用高度随 IME 真正缩小，
-        // 网页再用 visualViewport + 原生上报的 IME 高度重排弹窗，输入框不会被挡。
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // 77手记 1.1 键盘修复：adjustPan 让键盘弹起时整体上移 WebView，
+        // 网页高度不被压缩、底部导航不会被顶到键盘上方；真实 IME 高度由
+        // installKeyboardHeightReporter 推给网页，网页据此重排弹窗和输入框。
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // 明确让 decor 适配系统窗口（含 IME insets），绝不能全屏铺满忽略键盘。
             window.setDecorFitsSystemWindows(true)
@@ -92,7 +93,7 @@ class MainActivity : Activity() {
         webView = wv
         rootView = root
 
-        // WindowInsets 透传：不消费 IME insets，交给系统按 adjustResize 调整 WebView 高度。
+        // WindowInsets 透传：不消费 IME insets，交给系统按 adjustPan 平移整个窗口。
         // 某些机型上如果这里 return CONSUMED，WebView 会保持全屏高度并被键盘盖住。
         root.setOnApplyWindowInsetsListener { _, insets -> insets }
 
@@ -234,8 +235,8 @@ class MainActivity : Activity() {
     /**
      * 监听真实可见区域高度，算出 IME 高度并通过 JSBridge 通知网页。
      *
-     * adjustResize 下 WebView 高度会缩小，但部分 ROM 上 visualViewport 不一定准，
-     * 所以原生实测一次再推过去，网页以原生值为准重排看图写日记弹窗与底栏。
+     * adjustPan 下 WebView 高度不变、visualViewport 读不到键盘，所以原生实测
+     * 可见区域变化算一次 IME 高度推过去，网页以原生值为准重排弹窗与底栏。
      */
     private fun installKeyboardHeightReporter(root: FrameLayout) {
         val frame = Rect()
@@ -351,7 +352,10 @@ class MainActivity : Activity() {
             val mood = obj.optString("mood", "").trim()
             val note = obj.optString("note", "").trim()
             val image = obj.optString("image", "").trim()
-            MoodStorage.saveDiaryPreview(applicationContext, date, mood, note, image)
+            // 页面保存 / 编辑任意一条时都会刷新 savedAt：原生只认「最后保存」的那条，
+            // 用户重新保存一条旧日记（含换图）后，桌面卡片就会切到这条。
+            val savedAt = obj.optLong("savedAt", 0L)
+            MoodStorage.saveDiaryPreview(applicationContext, date, mood, note, image, savedAt)
             WidgetSupport.refreshAll(applicationContext)
         } catch (e: Exception) {
         }

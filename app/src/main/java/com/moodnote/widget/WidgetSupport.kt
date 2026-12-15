@@ -13,47 +13,17 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 只保留当天「最后一次追加 / 最新块」的文字用于桌面卡片显示。
- *
- * 网页把多次内容拼成：
- *   第一段文字
- *   🕒 15:34 追加
- *   补充内容
- *   🕒 18:20 追加
- *   最新内容
- * 这里从**最后一个**追加标记之后取文本；没有标记时原样返回。
- * 全角冒号、无空格、带 emoji / 方括号等变体一并处理。
- * 行首裸「追加：」也算标记，但句中出现「追加」二字不影响正常句子。
+ * 桌面卡片正文清洗：只去掉「🕒 15:34 追加」这类独立的标记行，
+ * 正文一个字都不截。桌面显示的是用户最后保存的那条完整日记。
  */
-internal fun latestDiarySegment(note: String): String {
+internal fun cleanWidgetNote(note: String): String {
     if (note.isEmpty()) return ""
-    val text = note.replace("\r\n", "\n").replace('\r', '\n')
-    var cut = -1
-
-    // 1) 带时间戳的追加标记，取最后一个
-    val timeAppend = Regex("""(?:🕒\s*|✏️\s*|\[)?\s*\d{1,2}[:：]\d{2}\s*追加\]?""")
-    timeAppend.findAll(text).forEach { m ->
-        cut = maxOf(cut, m.range.last + 1)
-    }
-
-    // 2) 独立成行的裸「追加」标记（旧格式），同样取最后一个
-    var offset = 0
-    for (line in text.split('\n')) {
-        val trimmed = line.trim()
-        if (trimmed == "追加" || trimmed.startsWith("追加：") ||
-            trimmed.startsWith("追加:") || trimmed.startsWith("追加 ") ||
-            trimmed.startsWith("🕒 追加")
-        ) {
-            // 「追加：内容」的内容可能就在同一行，截到冒号后面而不是整行末尾
-            val colon = line.indexOfAny(charArrayOf('：', ':'))
-            val at = if (colon >= 0) offset + colon + 1 else offset + line.indexOf("追加") + 2
-            cut = maxOf(cut, at)
-        }
-        offset += line.length + 1
-    }
-
-    val result = if (cut > 0 && cut <= text.length) text.substring(cut) else text
-    return result.trim()
+    val marker = Regex("""^(?:🕒\s*|✏️\s*|\[)?\s*\d{1,2}[:：]\d{2}\s*追加\]?$""")
+    return note.replace("\r\n", "\n").replace('\r', '\n')
+        .split('\n')
+        .filterNot { marker.matches(it.trim()) }
+        .joinToString("\n")
+        .trim()
 }
 
 /**
@@ -156,9 +126,9 @@ object WidgetSupport {
         widgetId: Int
     ) {
         val preview = MoodStorage.latestPreview(context)
-        // 77手记 1.0：只展示当天最后一次追加 / 最新块的文字。
+        // 77手记 1.1：展示用户最后保存的那条记录的完整正文。
         // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切。
-        val note = latestDiarySegment(preview?.note.orEmpty())
+        val note = cleanWidgetNote(preview?.note.orEmpty())
             .replace("\r", "")
             .replace("\n", " ")
             .replace("\u3000", " ")

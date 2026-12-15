@@ -212,7 +212,14 @@ object MoodStorage {
      *   - imageDataUrl 为空 → 明确表示「这一条没有配图」→ 删掉旧图文件并把 thumb 置空；
      *   - note 为空也照写空串，绝不保留上一条的正文。
      */
-    fun saveDiaryPreview(context: Context, date: String, mood: String, note: String, imageDataUrl: String) {
+    fun saveDiaryPreview(
+        context: Context,
+        date: String,
+        mood: String,
+        note: String,
+        imageDataUrl: String,
+        savedAt: Long = 0L
+    ) {
         val day = date.trim()
 
         // 没有日期 = 网页里一条记录都没有，清空快照，让卡片回到空状态
@@ -222,12 +229,11 @@ object MoodStorage {
         }
 
         val current = latestPreview(context)
-        // 异步缩略图回调可能晚于「更新的那一天」到达，早于当前记录的推送直接丢弃，
-        // 否则卡片会被旧记录盖回去。只在这条记录刚写入的 10 秒内做这个保护，
-        // 避免用户删掉新日记后、旧的「最新一条」永远补不上来。
-        if (current != null && day < current.date &&
-            System.currentTimeMillis() - current.ts < 10_000L
-        ) return
+        val incomingSavedAt = if (savedAt > 0L) savedAt else System.currentTimeMillis()
+        // 77手记 1.1：桌面组件只认「最后保存的那一条」。以网页打点的 savedAt 为准，
+        // 早期异步回调（savedAt 更早）到达时直接丢弃，防止旧记录把刚保存的快照盖回去。
+        // 不再按日期大小判断，用户重新保存一条旧日记 / 换图也能正常成为最新快照。
+        if (current != null && incomingSavedAt < current.savedAt) return
 
         if (mood.isNotEmpty()) {
             saveFromWeb(context, day, mood)
@@ -248,11 +254,13 @@ object MoodStorage {
         val json = org.json.JSONObject()
             .put("date", day)
             .put("mood", mood)
-            // 77手记 1.0：入库时只留最后一次追加 / 最新块的文字
-            .put("note", latestDiarySegment(note))
+            // 77手记 1.1：整条正文照收（网页已去掉「🕒 HH:mm 追加」标记行），
+            // 不再截取最后一块，桌面显示的就是用户最后保存的那条内容。
+            .put("note", cleanWidgetNote(note))
             .put("thumb", thumbPath)
             .put("time", nowTime())
-            .put("ts", System.currentTimeMillis())
+            .put("ts", incomingSavedAt)
+            .put("savedAt", incomingSavedAt)
 
         prefs(context).edit()
             .putString(KEY_PREVIEW, json.toString())
@@ -288,7 +296,8 @@ object MoodStorage {
                     note = obj.optString("note", ""),
                     thumbPath = valid,
                     time = obj.optString("time", ""),
-                    ts = obj.optLong("ts", 0L)
+                    ts = obj.optLong("ts", 0L),
+                    savedAt = obj.optLong("savedAt", obj.optLong("ts", 0L))
                 )
             }
         } catch (e: Exception) {
@@ -363,7 +372,8 @@ data class DiaryPreview(
     val note: String,
     val thumbPath: String,
     val time: String,
-    val ts: Long
+    val ts: Long,
+    val savedAt: Long = 0L
 ) {
     val hasImage: Boolean get() = thumbPath.isNotEmpty()
 }
