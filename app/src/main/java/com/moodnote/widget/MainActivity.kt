@@ -196,57 +196,70 @@ class MainActivity : Activity() {
                         }
                     }
                 } else {
-                    // v1.3：音频 / JSON 备份改用系统「完整浏览」文档选择器。
-                    // ACTION_GET_CONTENT 在部分 ROM（小米等）会直接落到 Download 目录，
-                    // 只能看到-downloads 里的文件夹；ACTION_OPEN_DOCUMENT 才会显示
-                    // 「浏览：文档/图片/视频/音乐/… · 下载 · 我的手机 · 最近」的完整视图。
-                    // 不设置 EXTRA_INITIAL_URI，避免被锁死在 Downloads。
+                    // v1.4：音频与 JSON 备份使用「完全相同」的 SAF 安全访问选择器。
+                    // 关键：type 必须是 */*，不能写 audio/*。
+                    // 小米/HyperOS 上 ACTION_OPEN_DOCUMENT + type="audio/*" 会被系统
+                    // 解析到「下载内容」那个只列文件夹的页面；而备份用的 type="*/*"
+                    // 才会进入「最近 / 浏览 / 我的手机」的完整 SAF 页面。
+                    // 音频类型过滤交给 EXTRA_MIME_TYPES，既保留 audio/* 的过滤语义，
+                    // 又和导入备份走同一个系统页面。绝不设 EXTRA_INITIAL_URI。
                     val multiSelect = try {
                         @Suppress("DEPRECATION")
                         params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
                     } catch (e: Exception) {
                         false
                     }
+                    val mimeTypes = when {
+                        wantsAudio -> arrayOf(
+                            "audio/*",          // 兜底：所有音频
+                            "audio/mpeg",       // mp3
+                            "audio/mp4",        // m4a / mp4
+                            "audio/wav",
+                            "audio/x-wav",
+                            "audio/ogg",
+                            "audio/flac"
+                        )
+                        wantsText -> arrayOf(
+                            "application/json", "text/json", "text/plain", "*/*"
+                        )
+                        else -> arrayOf("*/*")
+                    }
                     intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        if (wantsAudio) {
-                            type = "audio/*"
-                            putExtra(
-                                Intent.EXTRA_MIME_TYPES,
-                                arrayOf(
-                                    "audio/mpeg",   // mp3
-                                    "audio/mp4",    // m4a / mp4 音频
-                                    "audio/wav",
-                                    "audio/x-wav",
-                                    "audio/ogg",
-                                    "audio/x-ms-wma",
-                                    "audio/flac",
-                                    "audio/aac",
-                                    "audio/3gpp"
-                                )
-                            )
-                        } else if (wantsText) {
-                            // JSON 备份：application/json 为主，附带 */* 兜底，
-                            // 保证在「最近 / 下载 / 我的手机」里都能挑到 .json 文件
-                            type = "*/*"
-                            putExtra(
-                                Intent.EXTRA_MIME_TYPES,
-                                arrayOf("application/json", "text/json", "text/plain", "*/*")
-                            )
-                        } else {
-                            type = accepts.firstOrNull { it.isNotBlank() && !it.contains("*/*") } ?: "*/*"
+                        type = "*/*"   // 与导入备份一致，保证进入完整 SAF 浏览页
+                        putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                        // 音乐必须多选；其他入口按网页 input 的 multiple 决定
+                        if (wantsAudio || multiSelect) {
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                         }
-                        // 只有网页 input 带 multiple 时才允许多选
-                        if (multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        if (wantsAudio) addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    // 仅音乐入口：优先锁定系统文档浏览器（SAF），
+                    // 避免 ROM 把 audio 路由到「下载内容」那个文件夹列表页。
+                    // 导入备份的 intent 保持原样不动。
+                    if (wantsAudio) {
+                        try {
+                            val resolved = packageManager.queryIntentActivities(intent, 0)
+                            val saf = resolved.firstOrNull {
+                                it.activityInfo.packageName.contains("documentsui", ignoreCase = true)
+                            } ?: resolved.firstOrNull {
+                                it.activityInfo.packageName.contains("filemanager", ignoreCase = true)
+                            }
+                            if (saf != null) intent.setPackage(saf.activityInfo.packageName)
+                        } catch (e: Exception) {
+                            // 解析失败就交给系统默认 SAF handler
+                        }
                     }
                     if (intent.resolveActivity(packageManager) == null) {
-                        intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = if (wantsAudio) "audio/*" else if (wantsText) "*/*" else "*/*"
-                            if (multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                            if (wantsAudio || multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                         }
                     }
@@ -707,9 +720,11 @@ class MainActivity : Activity() {
             // v1.3：持久化读取权限，重启 App 后本地音乐仍可播放。
             // ACTION_OPEN_DOCUMENT 默认授予可持久化权限；个别 provider 不支持时忽略即可。
             try {
-                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                contentResolver?.takePersistableUriPermission(uri, takeFlags)
+                // 只取 READ：只申请实际被授予的读权限，避免 WRITE 未授权时
+                // 整次 takePersistableUriPermission 抛 SecurityException 导致读权限也没保存。
+                contentResolver?.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
             } catch (e: Exception) {
                 // 有些 provider（尤其 ACTION_GET_CONTENT 回退路径）不支持持久化，忽略
             }
