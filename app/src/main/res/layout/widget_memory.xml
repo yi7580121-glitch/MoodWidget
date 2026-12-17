@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  备选二：回忆预览（v19.0）
+  备选二：回忆预览（v1.5 四象限渲染）
 
-  整体是左右两块 2x2：
-    左侧 2x2  日期 + 日记正文（最多 4 行，绝不省略号），左对齐、垂直居中
-    右侧 2x2  1:1 照片（Kotlin 侧已裁成正方形，centerCrop），无图时显示极简灰色占位
+  左侧：日期（永远显示）+ 正文（仅真正有文字时 VISIBLE，否则 GONE）
+  右侧：1:1 照片（仅真正有配图时 VISIBLE，否则连同占位整块 GONE）
 
-  正文不截断：ellipsize="none"，字数再长也不会出现「…」。
-  字号与行数由 WidgetSupport 按卡片实际宽高动态计算（RemoteViews 不支持自动缩放），
-  4x2 时自动缩小字号让长诗句尽量完整，拉到 4x4 会自动放宽行数。
-
-  照片用 wrap_content + 方图：ImageView 量出来就是正方形，任意尺寸都不会被拉伸变形。
+  绝对没有任何硬编码占位文案：无文字时正文 GONE，无图时图片 GONE。
+  日期行永远保留，所以纯文字 / 纯图片 / 空态都不会变成透明空卡。
+  正文 ellipsize="none"、maxLines=4，字号与行数由 WidgetSupport 动态计算。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_memory_root"
@@ -55,15 +52,17 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- ===== 右侧 2x2：照片区（正方形，居中裁切） ===== -->
+    <!-- ===== 右侧：照片区（仅在有配图时显示，否则整块 GONE） ===== -->
     <FrameLayout
+        android:id="@+id/memory_photo_box"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
         android:layout_marginLeft="12dp"
-        android:layout_marginStart="12dp">
+        android:layout_marginStart="12dp"
+        android:visibility="gone">
 
-        <!-- 无图时的极简灰占位：尺寸由 Kotlin 按小组件大小动态设置 -->
+        <!-- 保留 ID 供 RemoteViews 显式置 GONE；默认不再显示任何假图占位 -->
         <TextView
             android:id="@+id/memory_thumb_ph"
             android:layout_width="wrap_content"

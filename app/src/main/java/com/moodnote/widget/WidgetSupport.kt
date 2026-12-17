@@ -113,11 +113,13 @@ object WidgetSupport {
     /**
      * 备选二：回忆预览。
      *
-     * 布局是左右各占一半（4x2 / 4x4 通用）：
-     *   左：日期 + 正文（不省略号，最多 4 行起，空间够就自动放宽），左对齐、垂直居中
-     *   右：1:1 照片，centerCrop；这一条没有图就整块 GONE，只留极简灰色占位
+     * v1.5 严格按「最新块」的四种情况渲染，绝无硬编码占位文案：
+     *   有字 + 有图：正文 VISIBLE + 图片 VISIBLE
+     *   有字 + 无图：正文 VISIBLE + 图片区整块 GONE（正文占满宽度）
+     *   无字 + 有图：正文 TextView GONE + 图片 VISIBLE（只留日期 + 图）
+     *   无字 + 无图：只显示日期（空态卡片，绝不整卡透明空白）
      *
-     * 图文取的是**同一条** DiaryPreview，不存在「12 号的字 + 11 号的图」。
+     * 任何时候日期行都在，图文取自同一条 DiaryPreview，不会错配。
      */
     private fun bindMemory(
         context: Context,
@@ -126,32 +128,36 @@ object WidgetSupport {
         widgetId: Int
     ) {
         val preview = MoodStorage.latestPreview(context)
-        // 77手记 1.1：展示用户最后保存的那条记录的完整正文。
-        // 段落内的换行合成空格：同样的行数里能塞进更多字，长句不容易被切。
+        // 最新块的正文：段落内的换行合成空格，长句不容易被切；一个字都不补、不编。
         val note = preview?.note.orEmpty()
             .replace("\r", "")
             .replace("\n", " ")
             .replace("\u3000", " ")
             .trim()
+        val hasText = note.isNotEmpty()
+        val hasImage = preview?.hasImage == true && preview.thumbPath.isNotEmpty()
         val size = memorySize(context, manager, widgetId)
-        val side = memorySidePx(context, size, note.length)
+        // 无图时照片区完全不占位，正文可用整张卡的宽度
+        val side = if (hasImage) memorySidePx(context, size, note.length) else 0
 
-        if (preview == null) {
-            views.setTextViewText(R.id.memory_date, formatMonthDay() + " · 还没有日记")
-            views.setTextViewText(R.id.memory_text, "点我写下今天 ✏️")
-            applyNoteTextStyle(context, views, size, side, "点我写下今天 ✏️")
+        // 日期永远显示：没有记录时用今天日期 + 简短空态说明
+        views.setTextViewText(
+            R.id.memory_date,
+            if (preview == null) formatMonthDay() else memoryDateLine(preview)
+        )
+
+        // 正文：只有真正有文字才显示，否则整块 GONE（绝不出现占位文案）
+        if (hasText) {
+            views.setTextViewText(R.id.memory_text, note)
+            views.setViewVisibility(R.id.memory_text, View.VISIBLE)
+            applyNoteTextStyle(context, views, size, side, note)
         } else {
-            views.setTextViewText(R.id.memory_date, memoryDateLine(preview))
-            val text = when {
-                note.isNotEmpty() -> note
-                preview.hasImage -> "这一天，只留下一张照片"
-                else -> "点我补一句今天 ✏️"
-            }
-            views.setTextViewText(R.id.memory_text, text)
-            applyNoteTextStyle(context, views, size, side, text)
+            views.setTextViewText(R.id.memory_text, "")
+            views.setViewVisibility(R.id.memory_text, View.GONE)
         }
 
-        bindMemoryPhoto(context, views, side, preview?.thumbPath.orEmpty())
+        // 图片：有图才显示，无图连灰色占位一起 GONE
+        bindMemoryPhoto(context, views, side, if (hasImage) preview!!.thumbPath else "")
     }
 
     /**
@@ -244,20 +250,22 @@ object WidgetSupport {
     private fun dp(context: Context, value: Float): Int =
         (value * context.resources.displayMetrics.density).toInt()
 
-    /** 照片：有图才 VISIBLE；没图整块 GONE，绝不能借用上一条记录的图。 */
+    /**
+     * 照片：只有真实配图才 VISIBLE；无图时图片与占位一律 GONE。
+     * 占位方块已彻底移除（不再显示任何灰色假图，也不借用历史图片）。
+     */
     private fun bindMemoryPhoto(context: Context, views: RemoteViews, side: Int, path: String) {
-        val bitmap = if (path.isEmpty()) null else squareThumb(context, path, side)
+        val bitmap = if (path.isEmpty() || side <= 0) null else squareThumb(context, path, side)
 
         if (bitmap == null) {
             views.setViewVisibility(R.id.memory_thumb, View.GONE)
-            // 占位方块的尺寸跟照片一致，避免「有图 / 没图」时布局跳动
-            views.setInt(R.id.memory_thumb_ph, "setMinimumWidth", side)
-            views.setInt(R.id.memory_thumb_ph, "setMinimumHeight", side)
-            views.setViewVisibility(R.id.memory_thumb_ph, View.VISIBLE)
+            views.setViewVisibility(R.id.memory_thumb_ph, View.GONE)
+            views.setViewVisibility(R.id.memory_photo_box, View.GONE)
         } else {
             views.setImageViewBitmap(R.id.memory_thumb, bitmap)
             views.setViewVisibility(R.id.memory_thumb, View.VISIBLE)
             views.setViewVisibility(R.id.memory_thumb_ph, View.GONE)
+            views.setViewVisibility(R.id.memory_photo_box, View.VISIBLE)
         }
     }
 
