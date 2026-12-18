@@ -11,8 +11,8 @@ android {
         applicationId "com.moodnote.widget"
         minSdk 24
         targetSdk 34
-        versionCode 38
-        versionName "77手记 1.5"
+        versionCode 39
+        versionName "77手记 1.6"
     }
 
     buildTypes {

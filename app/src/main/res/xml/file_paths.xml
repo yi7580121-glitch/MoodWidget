@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 拍照临时文件放在应用私有 cache，避免分区存储限制 -->
+    <cache-path
+        name="camera"
+        path="camera/" />
+    <external-cache-path
+        name="camera_external"
+        path="camera/" />
+</paths>

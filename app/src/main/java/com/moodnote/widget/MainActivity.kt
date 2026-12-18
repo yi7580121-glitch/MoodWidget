@@ -1,5 +1,6 @@
 package com.moodnote.widget
 
+import android.Manifest
 import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
@@ -27,6 +28,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -47,6 +49,9 @@ class MainActivity : Activity() {
     private var webView: WebView? = null
     private var rootView: FrameLayout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraCallback: ValueCallback<Array<Uri>>? = null
+    private var currentCameraUri: Uri? = null
+    private var currentCameraFile: File? = null
 
     /** 键盘高度监听：上一次上报值，避免同一个高度反复通知网页。 */
     private var lastKeyboardDp = -1
@@ -171,74 +176,59 @@ class MainActivity : Activity() {
                 fileCallback = callback
 
                 val accepts = params.acceptTypes?.toList().orEmpty()
+                // 新版页面为了 OTG 把图片 input 全写成 accept="*/*"，
+                // 这里把「只有 */*」也识别为图片入口；音频 / JSON 仍按各自 accept 分类。
                 val wantsImage = accepts.any {
                     it.equals("image/*", ignoreCase = true) || it.startsWith("image/", ignoreCase = true)
-                }
+                } || (accepts.isNotEmpty() && accepts.all { it.equals("*/*", ignoreCase = true) })
                 val wantsAudio = accepts.any {
                     it.equals("audio/*", ignoreCase = true) || it.startsWith("audio/", ignoreCase = true)
                 }
                 val wantsText = accepts.any {
                     it.contains("json", ignoreCase = true) || it.startsWith("text/", ignoreCase = true)
                 }
+                val multiSelect = try {
+                    @Suppress("DEPRECATION")
+                    params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+                } catch (e: Exception) {
+                    false
+                }
 
-                var intent: Intent
+                // v1.6：图片选择固定三入口（相册 / 拍照 / 文件），
+                // 文件入口走系统 DocumentsUI 的 ACTION_OPEN_DOCUMENT，能看到
+                // 手机存储 / 下载 / 外部存储 / USB(OTG)，并允许选完后由网页裁剪。
+                // 音频与备份继续沿用原来的 SAF 单入口，避免小米把 audio/* 路由到下载页。
+                val intent: Intent
                 if (wantsImage) {
-                    // 图片：直接进系统相册，缩略图可见，支持多选，不再跳文件管理器
-                    intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
-                        type = "image/*"
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                    }
-                    if (intent.resolveActivity(packageManager) == null) {
-                        intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
-                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        }
-                    }
+                    intent = buildImageChooserIntent(multiSelect)
+                    requestImagePermissionsIfNeeded()
                 } else {
-                    // v1.4：音频与 JSON 备份使用「完全相同」的 SAF 安全访问选择器。
-                    // 关键：type 必须是 */*，不能写 audio/*。
-                    // 小米/HyperOS 上 ACTION_OPEN_DOCUMENT + type="audio/*" 会被系统
-                    // 解析到「下载内容」那个只列文件夹的页面；而备份用的 type="*/*"
-                    // 才会进入「最近 / 浏览 / 我的手机」的完整 SAF 页面。
-                    // 音频类型过滤交给 EXTRA_MIME_TYPES，既保留 audio/* 的过滤语义，
-                    // 又和导入备份走同一个系统页面。绝不设 EXTRA_INITIAL_URI。
-                    val multiSelect = try {
-                        @Suppress("DEPRECATION")
-                        params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
-                    } catch (e: Exception) {
-                        false
-                    }
                     val mimeTypes = when {
                         wantsAudio -> arrayOf(
-                            "audio/*",          // 兜底：所有音频
-                            "audio/mpeg",       // mp3
-                            "audio/mp4",        // m4a / mp4
-                            "audio/wav",
-                            "audio/x-wav",
-                            "audio/ogg",
-                            "audio/flac"
+                            "audio/*", "audio/mpeg", "audio/mp4", "audio/wav",
+                            "audio/x-wav", "audio/ogg", "audio/flac"
                         )
-                        wantsText -> arrayOf(
-                            "application/json", "text/json", "text/plain", "*/*"
-                        )
+                        wantsText -> arrayOf("application/json", "text/json", "text/plain", "*/*")
                         else -> arrayOf("*/*")
                     }
                     intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/*"   // 与导入备份一致，保证进入完整 SAF 浏览页
+                        type = "*/*"
                         putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-                        // 音乐必须多选；其他入口按网页 input 的 multiple 决定
-                        if (wantsAudio || multiSelect) {
-                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        }
+                        if (wantsAudio || multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                        if (wantsAudio) addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     }
-                    // 仅音乐入口：优先锁定系统文档浏览器（SAF），
-                    // 避免 ROM 把 audio 路由到「下载内容」那个文件夹列表页。
-                    // 导入备份的 intent 保持原样不动。
+                    if (intent.resolveActivity(packageManager) == null) {
+                        intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                            if (wantsAudio || multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
+                    }
                     if (wantsAudio) {
                         try {
                             val resolved = packageManager.queryIntentActivities(intent, 0)
@@ -249,34 +239,18 @@ class MainActivity : Activity() {
                             }
                             if (saf != null) intent.setPackage(saf.activityInfo.packageName)
                         } catch (e: Exception) {
-                            // 解析失败就交给系统默认 SAF handler
-                        }
-                    }
-                    if (intent.resolveActivity(packageManager) == null) {
-                        intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
-                            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-                            if (wantsAudio || multiSelect) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                         }
                     }
                 }
 
                 return try {
-                    // 音频 / JSON 直接进系统文档浏览器，不再套 createChooser，
-                    // 否则小米会展示一屏“下载内容”应用列表而不是完整浏览页
-                    val title = if (wantsImage) "选择图片" else "选择文件"
-                    if (wantsImage) {
-                        startActivityForResult(Intent.createChooser(intent, title), REQ_FILE_CHOOSER)
-                    } else {
-                        startActivityForResult(intent, REQ_FILE_CHOOSER)
-                    }
+                    // 图片用三入口 chooser；音频 / JSON 保持 SAF 单入口，避免被 ROM 路由到下载页。
+                    startActivityForResult(intent, REQ_FILE_CHOOSER)
                     true
                 } catch (e: Exception) {
                     fileCallback = null
+                    cameraCallback = null
+                    discardPendingCameraCapture()
                     callback.onReceiveValue(null)
                     false
                 }
@@ -292,6 +266,109 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 // 忽略：用户拒绝时保存海报会提示失败，不影响其它功能
             }
+        }
+    }
+
+    /**
+     * 图片选择：相册 / 拍照 / 文件 三入口。
+     *
+     * 文件入口必须用 ACTION_OPEN_DOCUMENT + CATEGORY_OPENABLE + type="*/*"：
+     * 这样 MIUI / HyperOS 才会进入系统 DocumentsUI 的完整浏览页，
+     * 能看到手机存储、下载、外部存储以及 OTG USB 设备。
+     * 用 EXTRA_MIME_TYPES 限定图片，返回时网页侧还会再做一次图片校验。
+     */
+    private fun buildImageChooserIntent(allowMultiple: Boolean): Intent {
+        val imageMimeTypes = arrayOf(
+            "image/*", "image/jpeg", "image/png", "image/gif",
+            "image/webp", "image/heic", "image/heif"
+        )
+
+        val gallery = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
+            type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val galleryContent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        // 拍照输出固定用 App 私有 cache + FileProvider，确保拿到的 Uri 是 file/content
+        // 且不需要 WRITE_EXTERNAL_STORAGE；相机产物在取消时直接删除。
+        val dir = File(cacheDir, "camera").apply { if (!exists()) mkdirs() }
+        val file = File(dir, "77note_" + System.currentTimeMillis() + ".jpg")
+        val cameraUri = try {
+            FileProvider.getUriForFile(applicationContext, applicationContext.packageName + ".fileprovider", file)
+        } catch (e: Exception) {
+            null
+        }
+        val cameraEntry = if (cameraUri != null) {
+            currentCameraFile = file
+            currentCameraUri = cameraUri
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                clipData = ClipData.newRawUri("camera", cameraUri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            null
+        }
+
+        val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, imageMimeTypes)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        val documentsFallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val fileEntry = if (documents.resolveActivity(packageManager) != null) documents else documentsFallback
+
+        val entries = ArrayList<Intent>()
+        val chooserBase = if (gallery.resolveActivity(packageManager) != null) gallery else galleryContent
+        entries.add(chooserBase)
+        if (cameraEntry != null && cameraEntry.resolveActivity(packageManager) != null) entries.add(cameraEntry)
+        entries.add(fileEntry)
+
+        val title = Intent.createChooser(entries.removeAt(0), "选择图片")
+        title.putExtra(Intent.EXTRA_INITIAL_INTENTS, entries.toTypedArray())
+        title.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        title.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        title.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        return title
+    }
+
+    /** Android 13+ 申请 READ_MEDIA_IMAGES，旧系统申请 READ_EXTERNAL_STORAGE。 */
+    private fun requestImagePermissionsIfNeeded() {
+        val permission = if (Build.VERSION.SDK_INT >= 33) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return
+        try {
+            requestPermissions(arrayOf(permission), REQ_IMAGE)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** 取消拍照或 activity 被回收时，清掉 MediaStore 里挂起的空照片。 */
+    private fun discardPendingCameraCapture() {
+        val uri = currentCameraUri ?: return
+        currentCameraUri = null
+        val file = currentCameraFile
+        currentCameraFile = null
+        try {
+            if (file != null && file.exists()) file.delete()
+        } catch (e: Exception) {
         }
     }
 
@@ -706,6 +783,26 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_CAMERA_CAPTURE) {
+            if (resultCode == RESULT_OK) {
+                val uri = currentCameraUri
+                if (uri != null) {
+                    val cb = cameraCallback ?: fileCallback
+                    cameraCallback = null
+                    fileCallback = null
+                    currentCameraUri = null
+                    currentCameraFile = null
+                    cb?.onReceiveValue(arrayOf(uri))
+                    return
+                }
+            }
+            discardPendingCameraCapture()
+            val cb = cameraCallback ?: fileCallback
+            cameraCallback = null
+            fileCallback = null
+            cb?.onReceiveValue(null)
+            return
+        }
         if (requestCode != REQ_FILE_CHOOSER) return
 
         val callback = fileCallback ?: return
@@ -717,19 +814,34 @@ class MainActivity : Activity() {
             if (uri == null) return
             val key = uri.toString()
             if (!seen.add(key)) return
-            // v1.3：持久化读取权限，重启 App 后本地音乐仍可播放。
-            // ACTION_OPEN_DOCUMENT 默认授予可持久化权限；个别 provider 不支持时忽略即可。
+            // 只 take READ：部分 provider 不授予 WRITE，若同时 take 会抛异常导致
+            // 读权限也没保存下来，影响重启后继续读取本地音乐 / 备份文件。
             try {
-                // 只取 READ：只申请实际被授予的读权限，避免 WRITE 未授权时
-                // 整次 takePersistableUriPermission 抛 SecurityException 导致读权限也没保存。
-                contentResolver?.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+                val flags = data?.flags ?: 0
+                if ((flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+                    contentResolver?.takePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
             } catch (e: Exception) {
-                // 有些 provider（尤其 ACTION_GET_CONTENT 回退路径）不支持持久化，忽略
             }
             list.add(uri)
         }
+        // 相机从 chooser 的 EXTRA_INITIAL_INTENTS 启动，结果仍回到 REQ_FILE_CHOOSER。
+        // 相机走 EXTRA_OUTPUT，data 通常为空；此时回传预先生成的 Uri 给网页裁剪。
+        if (currentCameraUri != null && (resultCode != RESULT_OK || data == null || (data.data == null && data.clipData == null))) {
+            val uri = currentCameraUri!!
+            currentCameraUri = null
+            currentCameraFile = null
+            if (resultCode == RESULT_OK) callback.onReceiveValue(arrayOf(uri))
+            else callback.onReceiveValue(null)
+            return
+        }
+        if (currentCameraUri != null) {
+            // 用户选了相册 / 文件入口，清掉预创建的相机占位文件
+            discardPendingCameraCapture()
+        }
+
         if (resultCode == RESULT_OK && data != null) {
             // 多选：先遍历 clipData 的每一项（0 .. itemCount-1）
             val clip = data.clipData
@@ -745,8 +857,12 @@ class MainActivity : Activity() {
         }
 
         // 取消选择时必须回调 null，否则下一次点击文件选择会失效
-        if (list.isEmpty()) callback.onReceiveValue(null)
-        else callback.onReceiveValue(list.toTypedArray())
+        if (list.isEmpty()) {
+            discardPendingCameraCapture()
+            callback.onReceiveValue(null)
+        } else {
+            callback.onReceiveValue(list.toTypedArray())
+        }
     }
 
     /**
@@ -805,6 +921,10 @@ class MainActivity : Activity() {
         val callback = fileCallback
         if (callback != null) callback.onReceiveValue(null)
         fileCallback = null
+        val cameraCallbackToCancel = cameraCallback
+        if (cameraCallbackToCancel != null) cameraCallbackToCancel.onReceiveValue(null)
+        cameraCallback = null
+        discardPendingCameraCapture()
 
         val np = nowPlaying
         if (np != null) {
@@ -823,5 +943,7 @@ class MainActivity : Activity() {
         private const val REQ_FILE_CHOOSER = 1001
         private const val REQ_STORAGE = 1002
         private const val REQ_NOTIFY = 1003
+        private const val REQ_IMAGE = 1004
+        private const val REQ_CAMERA_CAPTURE = 1005
     }
 }

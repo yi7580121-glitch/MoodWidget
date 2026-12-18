@@ -9,6 +9,18 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- 读取相册图片：Android 13+ 用 READ_MEDIA_IMAGES，旧系统用 READ_EXTERNAL_STORAGE -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- 拍照入口使用系统相机，输出 Uri 交给 FileProvider 生成 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <!-- Android 13+ 显示「正在播放」媒体通知需要通知权限，播放时按需申请 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -27,6 +39,16 @@
           原生同时把真实 IME 高度通过 __moodnoteSetKeyboardHeight 推给网页，
           网页据此重排看图写日记弹窗与输入框。
         -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

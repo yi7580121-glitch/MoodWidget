@@ -319,7 +319,7 @@
     .deck-card.pos-prev { transform: translateX(-68%) scale(0.92) rotate(-3deg); z-index: 2; opacity: 0.9; }
     .deck-card.pos-back { transform: translateX(-50%) scale(0.84); z-index: 1; opacity: 0; pointer-events: none; }
     .deck-hint { text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .media-grid-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .media-grid-wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0; }
     .media-grid-item {
       position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden;
       border: 1px solid var(--border-soft); background: var(--bg-subtle); cursor: pointer;
@@ -713,7 +713,7 @@
     .pd-postcard-footer {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 8px;
       padding-top: 8px;
       border-top: 1px solid rgba(0, 0, 0, 0.06);
@@ -722,11 +722,11 @@
     }
     .pd-glass-btn {
       height: 32px;
-      padding: 0 11px;
+      padding: 0 8px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.50);
       backdrop-filter: blur(10px);
@@ -742,7 +742,7 @@
       transition: background 0.16s ease, transform 0.14s ease;
     }
     .pd-glass-btn.icon-only {
-      width: 32px;
+      width: 30px;
       padding: 0;
     }
     .pd-glass-btn:active {
@@ -750,12 +750,13 @@
     }
     .pd-date-pill {
       height: 32px;
-      width: auto;
-      min-width: 0;
-      flex: 1 1 auto;
-      max-width: 132px;
-      padding: 0 9px;
+      width: fit-content;
+      min-width: 118px;
+      max-width: 146px;
+      flex: 0 1 auto;
+      padding: 0 8px 0 10px;
       font-size: 12px;
+      line-height: 30px;
       color: var(--text-main);
       background: rgba(255, 255, 255, 0.44);
       backdrop-filter: blur(10px);
@@ -764,6 +765,7 @@
       box-shadow: none;
       border-radius: 999px;
       text-align: center;
+      box-sizing: border-box;
     }
     html[data-theme="dark"] .pd-postcard-footer {
       border-top-color: rgba(255, 255, 255, 0.08);
@@ -1088,7 +1090,8 @@
     }
   
     /* v14.9 Photo Wall Minimalist Single-Line Header */
-    #panel-wall .card { padding: 11px 14px 14px; }
+    #panel-wall .card { padding: 8px 3px 8px; }
+    #panel-wall .wall-card-head { padding: 0 6px; }
     .wall-card-head {
       display: flex;
       justify-content: space-between;
@@ -2081,7 +2084,7 @@
               <button type="button" class="memo-pill" id="btnPickDiaryImg" style="cursor:pointer;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 15.5l-4.5-4.5-6 6-3-3-4.5 4.5"></path></svg><span id="btnPickDiaryImgText">配图</span>
               </button>
-              <input type="file" id="diaryImgInput" accept="image/*" multiple style="display:none;" />
+              <input type="file" id="diaryImgInput" accept="*/*" multiple style="display:none;" />
             </div>
             <button type="button" class="btn-primary" id="btnSaveEntry" style="width:auto; padding:7px 18px; font-size:13px; border-radius:12px;">完成保存</button>
           </div>
@@ -2098,7 +2101,7 @@
 
       <!-- Tab 2: 照片（独立新建框 + 主叠卡容器框） -->
       <section class="tab-panel" id="panel-wall">
-        <input type="file" id="statsWallImgInput" accept="image/*" multiple style="display:none;" />
+        <input type="file" id="statsWallImgInput" accept="*/*" multiple style="display:none;" />
         <div id="statsPhotoWall" style="display:flex; flex-direction:column; gap:12px;"></div>
       </section>
 
@@ -2161,7 +2164,7 @@
             </div>
           </div>
 
-          <input type="file" id="trackCoverInput" accept="image/*" style="display:none;" />
+          <input type="file" id="trackCoverInput" accept="*/*" style="display:none;" />
           <div id="localTrackList" style="display:flex; flex-direction:column; gap:8px;">
             <div class="muted" style="text-align:center; padding:14px 0;">暂无音乐</div>
           </div>
@@ -2293,7 +2296,7 @@
       </div>
       <div style="display:flex; align-items:center; gap:10px; background:var(--bg-subtle); padding:8px 12px; border-radius:10px;">
         <span class="muted" style="white-space:nowrap;">🔍 缩放</span>
-        <input type="range" id="rngCropZoom" min="1" max="3.5" step="0.05" value="1" style="flex:1;" />
+        <input type="range" id="rngCropZoom" min="1" max="8" step="0.05" value="1" style="flex:1;" />
       </div>
       <button type="button" class="btn-primary" id="btnConfirmCrop">确认裁剪</button>
     </div>
@@ -2310,7 +2313,7 @@
         <div id="editAvatarPreview" style="width:48px; height:48px; border-radius:50%; background:var(--bg-subtle); display:flex; align-items:center; justify-content:center; font-size:22px; border:1px solid var(--border-soft); overflow:hidden;">🎓</div>
         <label for="avatarFileInput" class="btn-soft" style="position:relative; overflow:hidden; cursor:pointer;">
           <span>📷 从相册选择</span>
-          <input type="file" id="avatarFileInput" accept="image/*" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
+          <input type="file" id="avatarFileInput" accept="*/*" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer;" />
         </label>
       </div>
       <div>
@@ -2367,12 +2370,11 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
         </button>
         <button type="button" class="pd-glass-btn" id="btnPdReplaceImg" aria-label="替换照片" title="替换照片">
-          <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="8.5" cy="10" r="1.5"></circle><path d="M21 15l-4.5-4.5L7 20"></path></svg>
           <span>替换</span>
         </button>
-        <input type="file" id="pdReplaceImgInput" accept="image/*" style="display:none;" />
+        <input type="file" id="pdReplaceImgInput" accept="*/*" style="display:none;" />
         <input type="date" class="pd-date-pill" id="pdDateInput" min="1900-01-01" />
-        <button type="button" class="pd-glass-btn" id="btnPdSave" style="padding:0 13px;">保存</button>
+        <button type="button" class="pd-glass-btn" id="btnPdSave" style="padding:0 10px;">保存</button>
       </div>
       <div class="pd-kb-spacer" aria-hidden="true"></div>
     </div>
@@ -2396,7 +2398,7 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><circle cx="7" cy="7" r="1.5"></circle></svg><span id="btnBlockEditCatText">日常</span>
           </button>
         </div>
-        <input type="file" id="blockEditImgInput" accept="image/*" multiple style="display:none;" />
+        <input type="file" id="blockEditImgInput" accept="*/*" multiple style="display:none;" />
         <button type="button" class="btn-primary" id="btnSaveBlockEdit" style="width:auto; padding:8px 18px;">保存</button>
       </div>
     </div>
@@ -2604,7 +2606,7 @@
         if (Array.isArray(entry.blocks) && entry.blocks.length) {
           return entry.blocks.map((b, idx) => ({
             id: b.id || `${entry.id || "e"}_b${idx}_${Math.random().toString(36).slice(2, 6)}`,
-            text: stripInvisibleChars(b.text !== undefined ? b.text : (b.note || "")).trim(),
+            text: stripInvisibleChars(b.text !== undefined ? b.text : (b.note || "")),
             imageIds: Array.isArray(b.imageIds) ? [...b.imageIds] : [],
             time: b.time || "",
             createdAt: Number(b.createdAt) || Date.now(),
@@ -2615,7 +2617,7 @@
         if (Array.isArray(entry.segments) && entry.segments.length) {
           return entry.segments.map((s, idx) => ({
             id: `${entry.id || "e"}_b${idx}`,
-            text: stripInvisibleChars(s.note || "").trim(),
+            text: stripInvisibleChars(s.note || ""),
             imageIds: Array.isArray(s.imageIds) ? [...s.imageIds] : [],
             time: s.time || "",
             createdAt: Date.now() + idx,
@@ -2633,7 +2635,7 @@
         const allIds = Array.isArray(entry.imageIds) ? [...entry.imageIds] : [];
         return parsed.map((p, idx) => ({
           id: `${entry.id || "e"}_b${idx}`,
-          text: p.lines.join("\n").trim(),
+          text: p.lines.join("\n"),
           imageIds: parsed.length > 1
             ? (idx === parsed.length - 1 ? allIds.slice(idx) : (allIds[idx] ? [allIds[idx]] : []))
             : allIds,
@@ -2651,7 +2653,7 @@
         entry.imageIds = blocks.reduce((acc, b) => acc.concat(b.imageIds || []), []);
         const noteParts = [];
         blocks.forEach((b, idx) => {
-          const txt = stripInvisibleChars(b.text || "").trim();
+          const txt = stripInvisibleChars(b.text || "");
           if (b.isAppend && b.time) {
             const hdr = `🕒 ${b.time} 追加`;
             noteParts.push(txt ? `${hdr}\n${txt}` : hdr);
@@ -2659,7 +2661,7 @@
             noteParts.push(txt);
           }
         });
-        entry.note = noteParts.join("\n").trim();
+        entry.note = noteParts.join("\n");
         return entry;
       }
 
@@ -2775,7 +2777,7 @@
             const rawText = latestBlock
               ? stripAppendTags(latestBlock.text || "")
               : stripAppendTags(target.note || "");
-            const note = stripInvisibleChars(rawText || "").trim();
+            const note = stripInvisibleChars(rawText || "");
 
             // 最新块图片（纯文字记录时 image 传 null，且仍必须触发 JSBridge 刷新）
             let imageId = null;
@@ -3127,15 +3129,15 @@
       document.getElementById("btnSaveEntry").addEventListener("click", () => {
         const date = entryDateInput.value || todayStr;
         const noteEl = document.getElementById("entryNote");
-        const rawInput = stripInvisibleChars(noteEl.value).trim();
+        const rawInput = stripInvisibleChars(noteEl.value);
         const hhmm = fmtTime(new Date());
         const newImgs = [...pendingDiaryImages];
 
         const existingIdx = state.entries.findIndex((x) => x.date === date);
         const existing = existingIdx >= 0 ? state.entries[existingIdx] : null;
-        const existingNote = existing ? stripInvisibleChars(existing.note || "").trim() : "";
+        const existingNote = existing ? stripInvisibleChars(existing.note || "") : "";
 
-        if (!rawInput && !newImgs.length) {
+        if (!rawInput.trim() && !newImgs.length) {
           if (!existing) return showToast("请写点文字或添加配图后再保存");
           const prevTags = JSON.stringify([...(existing.tags || [])].sort());
           const nextTags = JSON.stringify(Array.from(selectedTags).sort());
@@ -3392,6 +3394,22 @@
         return canvas.toDataURL("image/jpeg", quality);
       }
 
+      function isValidImageFile(file) {
+        if (!file) return false;
+        if (file.type && file.type.startsWith("image/")) return true;
+        return /\.(jpe?g|png|gif|webp|bmp|heic|heif|avif|svg|ico|tiff?)$/i.test(file.name || "");
+      }
+      function filterImageFiles(fileList) {
+        const all = Array.from(fileList || []);
+        const valid = all.filter(isValidImageFile);
+        if (all.length > 0 && valid.length === 0) {
+          showToast("请选择图片文件");
+        } else if (valid.length < all.length) {
+          showToast("已忽略非图片文件");
+        }
+        return valid;
+      }
+
       const cropModal = document.getElementById("cropModal");
       const cropStage = document.getElementById("cropStage");
       const cropCanvas = document.getElementById("cropCanvas");
@@ -3416,7 +3434,7 @@
 
       function openCropModalWithFile(file, mode) {
         cropMode = mode || "avatar";
-        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block";
+        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block" || cropMode === "pdReplace";
         cropW = isRect43 ? 280 : 240;
         cropH = isRect43 ? 210 : 240;
         cropCanvas.width = cropW; cropCanvas.height = cropH;
@@ -3452,7 +3470,7 @@
         if (e.touches.length === 2 && pinchStartDist > 0) {
           e.preventDefault();
           const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-          cropZoom = Math.max(1, Math.min(3.5, pinchStartZoom * (dist / pinchStartDist)));
+          cropZoom = Math.max(1, Math.min(8, pinchStartZoom * (dist / pinchStartDist)));
           rngCropZoom.value = cropZoom.toFixed(2);
           drawCropPreview();
         }
@@ -3503,7 +3521,7 @@
       }
 
       document.getElementById("blockEditImgInput").addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []);
+        const files = filterImageFiles(e.target.files);
         e.target.value = "";
         if (files.length) openPhotoCatPicker("block", files);
       });
@@ -3522,7 +3540,7 @@
         const blk = blocks.find((b) => b.id === editingBlockRef.blockId);
         if (!blk) return;
 
-        const nextText = stripInvisibleChars(document.getElementById("blockEditTextarea").value).trim();
+        const nextText = stripInvisibleChars(document.getElementById("blockEditTextarea").value);
         const oldImgs = [...(blk.imageIds || [])];
         const removedImgs = oldImgs.filter((id) => !editingBlockImages.includes(id));
         for (const remId of removedImgs) {
@@ -3577,12 +3595,12 @@
       }
 
       document.getElementById("diaryImgInput").addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []);
+        const files = filterImageFiles(e.target.files);
         e.target.value = "";
         if (files.length) openPhotoCatPicker("diary", files);
       });
       document.getElementById("statsWallImgInput").addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []);
+        const files = filterImageFiles(e.target.files);
         e.target.value = "";
         if (files.length) { wallCropQueue = files; wallCroppedCount = 0; processNextWallCrop(); }
       });
@@ -3594,12 +3612,14 @@
       });
       document.getElementById("btnConfirmCrop").addEventListener("click", async () => {
         if (!cropImg) return;
-        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block";
+        const isRect43 = cropMode === "wall" || cropMode === "diary" || cropMode === "block" || cropMode === "pdReplace";
         const outW = isRect43 ? 1280 : (cropMode === "cover" ? 400 : 240);
         const outH = isRect43 ? 960 : (cropMode === "cover" ? 400 : 240);
         const out = document.createElement("canvas");
         out.width = outW; out.height = outH;
         const octx = out.getContext("2d");
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = "high";
         octx.fillStyle = "#FFFFFF"; octx.fillRect(0, 0, outW, outH);
         const baseScale = Math.max(cropW / cropImg.width, cropH / cropImg.height);
         const ratio = outW / cropW;
@@ -3631,6 +3651,30 @@
               showToast("封面保存失败，请重试");
             }
           }
+          return;
+        }
+
+        if (cropMode === "pdReplace") {
+          if (!pdCurrentRef || !pdCurrentRef.imgId) return;
+          const imgId = pdCurrentRef.imgId;
+          const blob = dataUrlToBlob(resultDataUrl);
+          const hadPrevPending = Boolean(pdPendingReplace && pdPendingReplace.imgId === imgId);
+          const originalCacheUrl = hadPrevPending ? pdPendingReplace.originalCacheUrl : (imgUrlCache[imgId] || "");
+          const hadCache = hadPrevPending ? pdPendingReplace.hadCache : Boolean(imgUrlCache[imgId]);
+          if (hadPrevPending && pdPendingReplace.previewUrl && pdPendingReplace.previewUrl.startsWith("blob:")) {
+            try { URL.revokeObjectURL(pdPendingReplace.previewUrl); } catch (err) {}
+          }
+          const previewUrl = URL.createObjectURL(blob);
+          pdPendingReplace = { imgId, blob, previewUrl, originalCacheUrl, hadCache };
+
+          // 立即刷新弹窗预览、照片墙封面与网格（保留原 imgId、分类、日期、排序、关联文字）
+          imgUrlCache[imgId] = previewUrl;
+          pdCurrentSrc = previewUrl;
+          const modalImg = document.getElementById("pdModalImg");
+          if (modalImg) modalImg.src = previewUrl;
+          renderWall();
+          renderHome();
+          showToast("已裁剪并预览新图片，点击保存生效");
           return;
         }
 
@@ -3681,8 +3725,7 @@
         return stripInvisibleChars(rawText || "")
           .split(/\r?\n/)
           .filter((ln) => !/^(?:🕒\s*|✏️\s*|\[)?\d{1,2}:\d{2}\s*追加\]?$/.test(ln.trim()))
-          .join("\n")
-          .trim();
+          .join("\n");
       }
 
       function buildAllPhotoItems() {
@@ -3881,7 +3924,7 @@
 
         const gridHtml = isWallGridExpanded ? (
           currentWallItems.length
-            ? `<div class="media-grid-wrap" id="wallGridWrap" style="margin-top:10px;">
+            ? `<div class="media-grid-wrap" id="wallGridWrap" style="margin-top:4px;">
                 ${currentWallItems.map((it, idx) => `<div class="media-grid-item" data-widx="${idx}"><img src="${it.src}" alt="照片${idx+1}" draggable="false" decoding="async" /></div>`).join("")}
               </div>`
             : `<div class="muted" style="text-align:center; padding:18px 0; margin-top:6px;">「${esc(activeCat.name)}」暂无照片，点击右上角 ＋ 添加</div>`
@@ -4647,8 +4690,7 @@
         const cleanPureNote = (txt) => stripInvisibleChars(txt || "")
           .split(/\r?\n/)
           .filter((ln) => !/^(?:🕒\s*|✏️\s*|\[)?\d{1,2}:\d{2}\s*追加\]?$/.test(ln.trim()))
-          .join("\n")
-          .trim();
+          .join("\n");
         let syncedNote = "";
         if (item.sourceType === "entry") {
           syncedNote = cleanPureNote(item.photoNote || item.segmentNote || "");
@@ -4700,37 +4742,12 @@
         if (input) input.click();
       });
 
-      document.getElementById("pdReplaceImgInput").addEventListener("change", async (e) => {
+      document.getElementById("pdReplaceImgInput").addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         e.target.value = "";
         if (!file || !pdCurrentRef) return;
-        try {
-          const resultDataUrl = await cropImageFileTo43DataUrl(file);
-          const blob = dataUrlToBlob(resultDataUrl);
-          const imgId = pdCurrentRef.imgId;
-          if (!imgId) return;
-
-          const hadPrevPending = Boolean(pdPendingReplace && pdPendingReplace.imgId === imgId);
-          const originalCacheUrl = hadPrevPending ? pdPendingReplace.originalCacheUrl : (imgUrlCache[imgId] || "");
-          const hadCache = hadPrevPending ? pdPendingReplace.hadCache : Boolean(imgUrlCache[imgId]);
-          if (hadPrevPending && pdPendingReplace.previewUrl && pdPendingReplace.previewUrl.startsWith("blob:")) {
-            try { URL.revokeObjectURL(pdPendingReplace.previewUrl); } catch (err) {}
-          }
-
-          const previewUrl = URL.createObjectURL(blob);
-          pdPendingReplace = { imgId, blob, previewUrl, originalCacheUrl, hadCache };
-
-          // 立即刷新弹窗预览、照片墙封面与网格（保留原 imgId、分类、日期、排序、关联文字）
-          imgUrlCache[imgId] = previewUrl;
-          pdCurrentSrc = previewUrl;
-          const modalImg = document.getElementById("pdModalImg");
-          if (modalImg) modalImg.src = previewUrl;
-          renderWall();
-          renderHome();
-          showToast("已预览新图片，点击保存生效");
-        } catch (err) {
-          showToast("图片读取失败，请重试");
-        }
+        if (!isValidImageFile(file)) { showToast("请选择图片文件"); return; }
+        openCropModalWithFile(file, "pdReplace");
       });
 
       document.getElementById("photoDiaryModal").addEventListener("click", (e) => {
@@ -4776,7 +4793,7 @@
       });
       document.getElementById("btnPdSave").addEventListener("click", async () => {
         const date = document.getElementById("pdDateInput").value || todayStr;
-        const note = stripInvisibleChars(document.getElementById("pdTextarea").value).trim();
+        const note = stripInvisibleChars(document.getElementById("pdTextarea").value);
         let replacedImg = false;
         if (pdPendingReplace && pdPendingReplace.blob && pdCurrentRef && pdCurrentRef.imgId) {
           const { imgId, blob, previewUrl, originalCacheUrl, hadCache } = pdPendingReplace;
@@ -5263,6 +5280,7 @@
           const file = e.target.files && e.target.files[0];
           e.target.value = "";
           if (!file || pendingCoverTrackIdx < 0 || !localTracks[pendingCoverTrackIdx]) return;
+          if (!isValidImageFile(file)) { showToast("请选择图片文件"); return; }
           openCropModalWithFile(file, "cover");
         });
       }
@@ -5689,7 +5707,9 @@
       });
       document.getElementById("avatarFileInput").addEventListener("change", (e) => {
         const file = (e.target.files || [])[0]; e.target.value = "";
-        if (file) openCropModalWithFile(file, "avatar");
+        if (!file) return;
+        if (!isValidImageFile(file)) { showToast("请选择图片文件"); return; }
+        openCropModalWithFile(file, "avatar");
       });
       document.getElementById("btnSaveProfile").addEventListener("click", () => {
         const by = document.getElementById("profBirthYear").value, bm = document.getElementById("profBirthMonth").value, bd = document.getElementById("profBirthDay").value;
