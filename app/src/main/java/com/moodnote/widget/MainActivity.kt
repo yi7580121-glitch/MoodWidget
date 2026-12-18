@@ -2,6 +2,7 @@ package com.moodnote.widget
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -198,7 +199,7 @@ class MainActivity : Activity() {
                 // 文件入口走系统 DocumentsUI 的 ACTION_OPEN_DOCUMENT，能看到
                 // 手机存储 / 下载 / 外部存储 / USB(OTG)，并允许选完后由网页裁剪。
                 // 音频与备份继续沿用原来的 SAF 单入口，避免小米把 audio/* 路由到下载页。
-                val intent: Intent
+                var intent: Intent
                 if (wantsImage) {
                     intent = buildImageChooserIntent(multiSelect)
                     requestImagePermissionsIfNeeded()
@@ -272,7 +273,7 @@ class MainActivity : Activity() {
     /**
      * 图片选择：相册 / 拍照 / 文件 三入口。
      *
-     * 文件入口必须用 ACTION_OPEN_DOCUMENT + CATEGORY_OPENABLE + type="*/*"：
+     * 文件入口必须用 ACTION_OPEN_DOCUMENT + CATEGORY_OPENABLE + 通配 MIME 类型：
      * 这样 MIUI / HyperOS 才会进入系统 DocumentsUI 的完整浏览页，
      * 能看到手机存储、下载、外部存储以及 OTG USB 设备。
      * 用 EXTRA_MIME_TYPES 限定图片，返回时网页侧还会再做一次图片校验。
