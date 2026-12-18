@@ -2041,6 +2041,44 @@
       20%  { opacity: 1; transform: translate3d(var(--px, 0px), -8px, 0) scale(1.1); }
       100% { opacity: 0; transform: translate3d(var(--px2, 0px), -34px, 0) scale(0.85); }
     }
+      /* 裁剪弹窗缩放数字框与实时倍数（玻璃胶囊风格） */
+    #cropZoomNum {
+      width: 58px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+    }
+    #cropZoomNum::-webkit-outer-spin-button,
+    #cropZoomNum::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    html[data-theme="dark"] #cropZoomNum {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #F4F6FA;
+    }
+    #cropZoomLabel {
+      font-size: 12px;
+      font-weight: 600;
+      min-width: 42px;
+      text-align: right;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body>
@@ -2294,9 +2332,11 @@
         <canvas id="cropCanvas" width="240" height="240" style="width:240px; height:240px; display:block;"></canvas>
         <div class="crop-circle-guide" id="cropCircleGuide"></div>
       </div>
-      <div style="display:flex; align-items:center; gap:10px; background:var(--bg-subtle); padding:8px 12px; border-radius:10px;">
-        <span class="muted" style="white-space:nowrap;">🔍 缩放</span>
-        <input type="range" id="rngCropZoom" min="1" max="8" step="0.05" value="1" style="flex:1;" />
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; background:var(--bg-subtle); padding:8px 10px; border-radius:10px;">
+        <span class="muted" style="white-space:nowrap; flex-shrink:0;">🔍 缩放</span>
+        <input type="range" id="rngCropZoom" min="1" max="8" step="0.05" value="1" style="flex:1; min-width:72px;" />
+        <input type="number" id="cropZoomNum" min="1" max="8" step="0.05" inputmode="decimal" value="1.00" aria-label="缩放倍数" />
+        <span class="muted" id="cropZoomLabel">1.00x</span>
       </div>
       <button type="button" class="btn-primary" id="btnConfirmCrop">确认裁剪</button>
     </div>
@@ -3448,6 +3488,7 @@
           const img = new Image();
           img.onload = () => {
             cropImg = img; cropZoom = 1; cropX = 0; cropY = 0; rngCropZoom.value = "1";
+            syncCropZoomUI(cropZoom);
             drawCropPreview();
             cropModal.classList.add("open");
           };
@@ -3470,13 +3511,97 @@
         if (e.touches.length === 2 && pinchStartDist > 0) {
           e.preventDefault();
           const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-          cropZoom = Math.max(1, Math.min(8, pinchStartZoom * (dist / pinchStartDist)));
+          cropZoom = clampCropZoom(pinchStartZoom * (dist / pinchStartDist));
           rngCropZoom.value = cropZoom.toFixed(2);
+          syncCropZoomUI(cropZoom);
           drawCropPreview();
         }
       }, { passive: false });
       cropStage.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinchStartDist = 0; });
-      rngCropZoom.addEventListener("input", (e) => { cropZoom = Number(e.target.value); drawCropPreview(); });
+
+      const cropZoomNum = document.getElementById("cropZoomNum");
+      const cropZoomLabel = document.getElementById("cropZoomLabel");
+
+      function getCropZoomBounds() {
+        const min = Number.isFinite(parseFloat(rngCropZoom.min)) ? parseFloat(rngCropZoom.min) : 1;
+        const max = Number.isFinite(parseFloat(rngCropZoom.max)) ? parseFloat(rngCropZoom.max) : 8;
+        return { min, max };
+      }
+
+      function clampCropZoom(val) {
+        const { min, max } = getCropZoomBounds();
+        const n = Number(val);
+        if (!Number.isFinite(n)) return null;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function syncCropZoomUI(val, commitInput = false) {
+        const { min, max } = getCropZoomBounds();
+        const clamped = clampCropZoom(val);
+        const safe = clamped === null ? min : clamped;
+        const formatted = safe.toFixed(2);
+        if (cropZoomNum) {
+          cropZoomNum.min = String(min);
+          cropZoomNum.max = String(max);
+          if (commitInput || document.activeElement !== cropZoomNum) {
+            cropZoomNum.value = formatted;
+          }
+        }
+        if (cropZoomLabel) {
+          cropZoomLabel.textContent = formatted + "x";
+        }
+      }
+
+      function applyCropZoomFromInput(commitFormat = false) {
+        if (!cropZoomNum) return;
+        const raw = cropZoomNum.value.trim();
+        if (raw === "" || raw === "-" || raw === ".") {
+          if (commitFormat) syncCropZoomUI(cropZoom, true);
+          return;
+        }
+        const clamped = clampCropZoom(raw);
+        if (clamped === null) {
+          if (commitFormat) syncCropZoomUI(cropZoom, true);
+          return;
+        }
+        cropZoom = clamped;
+        rngCropZoom.value = String(clamped);
+        syncCropZoomUI(clamped, commitFormat);
+        drawCropPreview();
+      }
+
+      rngCropZoom.addEventListener("input", (e) => {
+        const clamped = clampCropZoom(e.target.value);
+        cropZoom = clamped === null ? 1 : clamped;
+        syncCropZoomUI(cropZoom, false);
+        drawCropPreview();
+      });
+
+      if (cropZoomNum) {
+        cropZoomNum.addEventListener("input", () => applyCropZoomFromInput(false));
+        cropZoomNum.addEventListener("change", () => applyCropZoomFromInput(true));
+        cropZoomNum.addEventListener("blur", () => applyCropZoomFromInput(true));
+        cropZoomNum.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            applyCropZoomFromInput(true);
+            cropZoomNum.blur();
+          }
+        });
+      }
+
+      if (cropModal) {
+        const cropModalObserver = new MutationObserver(() => {
+          if (cropModal.classList.contains("open")) {
+            const current = clampCropZoom(rngCropZoom.value);
+            cropZoom = current === null ? cropZoom : current;
+            syncCropZoomUI(cropZoom, true);
+          }
+        });
+        cropModalObserver.observe(cropModal, { attributes: true, attributeFilter: ["class"] });
+      }
+
+      syncCropZoomUI(cropZoom, true);
 
 
       let editingBlockRef = null; // { entryId, blockId }
